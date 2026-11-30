@@ -1,0 +1,20 @@
+{
+  "name": "claveunica-web",
+  "version": "0.1.0",
+  "description": "Official ClaveÚnica button styling and same-origin browser helper",
+  "license": "Apache-2.0",
+  "type": "module",
+  "exports": {
+    ".": "./claveunica.js",
+    "./style.css": "./claveunica.css",
+    "./assets/*": "./assets/*"
+  },
+  "files": [
+    "claveunica.js",
+    "claveunica.css",
+    "index.html",
+    "assets",
+    "LICENSE",
+    "README.md"
+  ]
+}

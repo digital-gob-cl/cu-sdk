@@ -1,0 +1,20 @@
+{
+  "development": {
+    "APP_ORIGIN": "https://dev.example.gob.cl",
+    "CU_DATABASE": "development.sqlite",
+    "PORT": "3000",
+    "LOG_LEVEL": "debug"
+  },
+  "qa": {
+    "APP_ORIGIN": "https://qa.example.gob.cl",
+    "CU_DATABASE": "qa.sqlite",
+    "PORT": "3001",
+    "LOG_LEVEL": "info"
+  },
+  "production": {
+    "APP_ORIGIN": "https://example.gob.cl",
+    "CU_DATABASE": "production.sqlite",
+    "PORT": "3000",
+    "LOG_LEVEL": "info"
+  }
+}

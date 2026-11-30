@@ -1,0 +1,167 @@
+name: SDK contracts
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  native:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: rustup show active-toolchain
+      - run: pip install maturin==1.11.5
+      - run: npm ci --prefix sdk-js
+      - run: cargo test --workspace --all-targets --locked
+      - run: python tests/verify.py --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-${{ matrix.target }}
+          path: |
+            target/proof/prod/js/*.node
+            target/proof/prod/js/binding.cjs
+            target/proof/prod/js/index.d.ts
+            target/proof/prod/wheels/*.whl
+            target/proof/prod/adapters/*.whl
+            target/proof/results.json
+
+  linux:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            libc: glibc
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            libc: glibc
+            arch: arm64
+          - runner: ubuntu-24.04
+            libc: alpine
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            libc: alpine
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build --build-arg NODE_ARCH=${{ matrix.arch }} -f tests/platforms/${{ matrix.libc }}.Dockerfile -t cu-proof .
+      - run: docker run --name cu-proof cu-proof
+      - if: always()
+        run: docker cp cu-proof:/work/target/proof ./proof
+      - uses: actions/upload-artifact@v4
+        with:
+          name: sdk-linux-${{ matrix.arch }}-${{ matrix.libc }}
+          path: |
+            proof/prod/js/*.node
+            proof/prod/js/binding.cjs
+            proof/prod/js/index.d.ts
+            proof/prod/wheels/*.whl
+            proof/prod/adapters/*.whl
+            proof/results.json
+
+  runtime-compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.14"
+            node: 24.22.3
+          - python: "3.15"
+            node: 26.13.1
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      - run: pip install maturin==1.11.5
+      - run: npm ci --prefix sdk-js
+      - run: cargo test --workspace --all-targets --locked
+      - run: python tests/verify.py --release
+
+  integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: pip install maturin==1.11.5 ruff==0.15.7
+      - run: npm ci && npm ci --prefix sdk-js
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: ruff check tests tools examples/python adapters && ruff format --check tests tools examples/python adapters
+      - run: npm run format:check
+      - run: python tests/verify.py
+      - run: python tests/hosts.py
+      - run: python tests/smoke_check.py
+      - run: python tests/starters.py
+      - run: npm install --global agent-browser@0.38.1 && agent-browser install --with-deps
+      - run: python tests/browser.py
+      - run: python tests/packaging.py
+
+  assemble:
+    needs: [native, linux, runtime-compatibility, integration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22.22.0
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sdk-*
+          path: artifacts
+      - run: |
+          mkdir -p dist/native dist/wheels
+          find artifacts -name '*.node' -exec cp {} dist/native/ \;
+          find artifacts -name '*.whl' -exec cp {} dist/wheels/ \;
+          cp artifacts/sdk-x86_64-apple-darwin/prod/js/{binding.cjs,index.d.ts} dist/native/
+          npm ci --prefix sdk-js
+          python tools/package.py dist/native
+      - uses: actions/upload-artifact@v4
+        with:
+          name: release-candidate
+          path: dist/

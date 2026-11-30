@@ -1,0 +1,13 @@
+{
+  "name": "cu-sdk-workspace",
+  "private": true,
+  "scripts": {
+    "format:check": "prettier --check 'examples/**/*.{js,css,json}' 'web/*.{js,css,html,json}' 'tests/*.mjs' 'sdk-js/{index,browser}.js' 'sdk-js/fetch.ts' 'sdk-js/package.json' 'package.json' '.github/workflows/*.yml'",
+    "format": "prettier --write 'examples/**/*.{js,css,json}' 'web/*.{js,css,html,json}' 'tests/*.mjs' 'sdk-js/{index,browser}.js' 'sdk-js/fetch.ts' 'sdk-js/package.json' 'package.json' '.github/workflows/*.yml'"
+  },
+  "devDependencies": {
+    "prettier": "3.10.1",
+    "pyright": "1.1.414",
+    "typescript": "7.0.2"
+  }
+}

@@ -1,0 +1,16 @@
+/.amp/
+/target/
+**/node_modules/
+**/__pycache__/
+**/.venv/
+/sdk-js/*.node
+/sdk-js/fetch.js
+/sdk-js/fetch.d.ts
+/sdk-js/npm/
+/sdk-uniffi/python/claveunica/claveunica.py
+/sdk-uniffi/python/claveunica/*.so
+/sdk-uniffi/python/claveunica/*.dylib
+/sdk-uniffi/python/claveunica/*.dll
+/dist/
+*.sqlite*
+.env

@@ -1,0 +1,148 @@
+use axum::{
+    body::Body,
+    extract::Request,
+    http::{HeaderValue, StatusCode, header, request::Parts},
+};
+use cu_axum::{AuthEvent, Handlers, Host, HostError, LoginResult, LogoutResult, StoredFlow};
+use cu_sdk::{Client, Config, Identity, Login};
+use std::{collections::HashMap, num::NonZeroUsize, sync::Arc};
+use tokio::sync::{Mutex, Notify, Semaphore};
+
+// A real in-memory store with a paused transaction. HTTP/SQLite and provider
+// success/rollback coverage lives in the independent consumer and host suites.
+struct Store {
+    rows: Mutex<HashMap<String, String>>,
+    taking: Notify,
+    commit: Semaphore,
+}
+
+impl Host for Store {
+    type Context = ();
+    async fn insert(&self, login: &Login, _: &Parts) -> Result<bool, HostError> {
+        self.rows.lock().await.insert(
+            login.storage_key().to_owned(),
+            login.server_record().to_owned(),
+        );
+        Ok(true)
+    }
+    async fn take(&self, key: &str, _: u64) -> Result<Option<StoredFlow<()>>, HostError> {
+        self.taking.notify_one();
+        self.commit.acquire().await.unwrap().forget();
+        Ok(self.rows.lock().await.remove(key).map(|record| StoredFlow {
+            record,
+            context: (),
+        }))
+    }
+    async fn on_authenticated(
+        &self,
+        _: Identity,
+        _: Request,
+        _: (),
+    ) -> Result<LoginResult, HostError> {
+        Ok(LoginResult::Denied)
+    }
+    async fn on_logout(&self, _: Request) -> Result<LogoutResult, HostError> {
+        Ok(LogoutResult::Forbidden)
+    }
+}
+
+#[tokio::test]
+async fn binding_capacity_and_cancel_preserve_the_pending_flow() {
+    let client = Arc::new(
+        Client::new(
+            Config::new(
+                "synthetic-id".into(),
+                "https://example.gob.cl/callback".into(),
+                "https://example.gob.cl/".into(),
+            ),
+            "synthetic-secret".into(),
+        )
+        .unwrap(),
+    );
+    let store = Arc::new(Store {
+        rows: Mutex::new(HashMap::new()),
+        taking: Notify::new(),
+        commit: Semaphore::new(0),
+    });
+    let auth = Arc::new(Handlers::new(
+        client,
+        store.clone(),
+        NonZeroUsize::new(1).unwrap(),
+    ));
+    let login = auth.login(Request::new(Body::empty())).await;
+    assert_eq!(login.status(), StatusCode::SEE_OTHER);
+    let cookie = login.headers()[header::SET_COOKIE]
+        .to_str()
+        .unwrap()
+        .split(';')
+        .next()
+        .unwrap()
+        .to_owned();
+    let state = cookie.split_once('=').unwrap().1;
+    let uri = format!("/callback?state={state}&error=access_denied");
+    let callback = || {
+        Request::builder()
+            .uri(&uri)
+            .header(header::COOKIE, &cookie)
+            .body(Body::empty())
+            .unwrap()
+    };
+    let event = login.extensions().get::<AuthEvent>().unwrap();
+    assert_eq!(login.headers()["x-request-id"], event.request_id);
+    assert!(!format!("{event:?}").contains(state));
+
+    for extra in [
+        HeaderValue::from_str(&cookie).unwrap(),
+        HeaderValue::from_bytes(b"invalid=\xff").unwrap(),
+    ] {
+        let mut request = callback();
+        request.headers_mut().append(header::COOKIE, extra);
+        let response =
+            tokio::time::timeout(std::time::Duration::from_secs(2), auth.callback(request))
+                .await
+                .unwrap();
+        assert_eq!(response.status(), StatusCode::FORBIDDEN);
+        assert!(!response.headers().contains_key(header::SET_COOKIE));
+    }
+    let response = auth
+        .login(
+            Request::builder()
+                .method("POST")
+                .body(Body::empty())
+                .unwrap(),
+        )
+        .await;
+    assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
+    assert_eq!(response.headers()[header::ALLOW], "GET");
+    assert_eq!(store.rows.lock().await.len(), 1);
+
+    let pending_request = callback();
+    let pending_auth = auth.clone();
+    let pending = tokio::spawn(async move { pending_auth.callback(pending_request).await });
+    tokio::time::timeout(std::time::Duration::from_secs(2), store.taking.notified())
+        .await
+        .unwrap();
+    let busy = auth.callback(callback()).await;
+    assert_eq!(busy.status(), StatusCode::SERVICE_UNAVAILABLE);
+    assert!(!busy.headers().contains_key(header::SET_COOKIE));
+    assert_eq!(store.rows.lock().await.len(), 1);
+    pending.abort();
+    assert!(pending.await.unwrap_err().is_cancelled());
+    store.commit.add_permits(1);
+    let response =
+        tokio::time::timeout(std::time::Duration::from_secs(2), auth.callback(callback()))
+            .await
+            .unwrap();
+    assert_eq!(response.status(), StatusCode::SEE_OTHER);
+    assert!(
+        response.headers()[header::LOCATION]
+            .to_str()
+            .unwrap()
+            .starts_with("https://accounts.claveunica.gob.cl/api/v1/accounts/app/logout?")
+    );
+    assert!(store.rows.lock().await.is_empty());
+    assert_eq!(
+        response.extensions().get::<AuthEvent>().unwrap().code,
+        Some("AccessDenied")
+    );
+}

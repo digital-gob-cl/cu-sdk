@@ -1,0 +1,9 @@
+.git
+.amp
+target
+**/node_modules
+**/__pycache__
+**/.venv
+sdk-js/*.node
+*.sqlite*
+.env

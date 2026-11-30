@@ -1,0 +1,36 @@
+{
+  "identity": {
+    "sub": "deliberately-not-the-run",
+    "RolUnico": {"numero": 12345678, "DV": "5", "tipo": "RUN"},
+    "name": {"nombres": ["María", "José"], "apellidos": ["Pérez", "Muñoz"]}
+  },
+  "cases": [
+    {"name": "ok", "run": "12345678-5"},
+    {"name": "string-k", "run": "10000013-K"},
+    {"name": "no-names", "run": "12345678-5"},
+    {"name": "wrong-dv", "error": "InvalidIdentity"},
+    {"name": "numeric-dv", "error": "InvalidIdentity"},
+    {"name": "float-run", "error": "InvalidIdentity"},
+    {"name": "leading-zero", "error": "InvalidIdentity"},
+    {"name": "wrong-kind", "error": "InvalidIdentity"},
+    {"name": "only-id-token", "error": "InvalidIdentity"},
+    {"name": "token-json", "error": "InvalidResponse"},
+    {"name": "userinfo-json", "error": "InvalidResponse"},
+    {"name": "empty-token", "error": "InvalidResponse"},
+    {"name": "non-bearer", "error": "InvalidResponse"},
+    {"name": "invalid-grant", "error": "CodeRejected"},
+    {"name": "invalid-client", "error": "InvalidClient"},
+    {"name": "token-400", "error": "ProviderRejected"},
+    {"name": "token-401", "error": "ProviderRejected"},
+    {"name": "token-503", "error": "ProviderUnavailable"},
+    {"name": "token-503-invalid-grant", "error": "ProviderUnavailable"},
+    {"name": "userinfo-401", "error": "ProviderRejected"},
+    {"name": "userinfo-499", "error": "ProviderRejected"},
+    {"name": "userinfo-500", "error": "ProviderUnavailable"},
+    {"name": "userinfo-503", "error": "ProviderUnavailable"},
+    {"name": "token-307", "error": "ProviderUnavailable"},
+    {"name": "userinfo-308", "error": "ProviderUnavailable"},
+    {"name": "token-large", "error": "InvalidResponse"},
+    {"name": "userinfo-chunked", "error": "InvalidResponse"}
+  ]
+}
