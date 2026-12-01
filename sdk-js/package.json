@@ -1,0 +1,58 @@
+{
+  "name": "claveunica-server",
+  "version": "0.1.0",
+  "description": "Server-only ClaveÚnica SDK for Bun and Node.js",
+  "license": "Apache-2.0",
+  "type": "module",
+  "engines": {
+    "node": ">=22",
+    "bun": ">=1.4.4"
+  },
+  "exports": {
+    ".": {
+      "types": "./index.d.ts",
+      "browser": "./browser.js",
+      "node": "./index.js",
+      "bun": "./index.js",
+      "default": "./browser.js"
+    },
+    "./fetch": {
+      "types": "./fetch.d.ts",
+      "browser": "./browser.js",
+      "node": "./fetch.js",
+      "bun": "./fetch.js",
+      "default": "./browser.js"
+    }
+  },
+  "files": [
+    "index.js",
+    "index.d.ts",
+    "fetch.js",
+    "fetch.d.ts",
+    "binding.cjs",
+    "browser.js",
+    "*.node",
+    "LICENSE"
+  ],
+  "napi": {
+    "binaryName": "claveunica-server",
+    "targets": [
+      "x86_64-unknown-linux-gnu",
+      "aarch64-unknown-linux-gnu",
+      "x86_64-unknown-linux-musl",
+      "aarch64-unknown-linux-musl",
+      "x86_64-apple-darwin",
+      "aarch64-apple-darwin",
+      "x86_64-pc-windows-msvc"
+    ]
+  },
+  "scripts": {
+    "build": "napi build --platform --js binding.cjs --dts index.d.ts --manifest-path Cargo.toml && npm run build:fetch",
+    "build:release": "napi build --release --platform --js binding.cjs --dts index.d.ts --manifest-path Cargo.toml && npm run build:fetch",
+    "build:fetch": "tsc fetch.ts --strict --target es2022 --module nodenext --declaration"
+  },
+  "devDependencies": {
+    "@napi-rs/cli": "3.10.12",
+    "typescript": "7.0.2"
+  }
+}

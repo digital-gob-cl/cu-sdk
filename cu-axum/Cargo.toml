@@ -1,0 +1,20 @@
+[package]
+name = "cu-axum"
+description = "Opt-in Axum handlers for cu-sdk with application-owned sessions"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["claveunica", "chile", "axum", "oauth2", "pkce"]
+categories = ["authentication", "web-programming::http-server"]
+
+[dependencies]
+cu-sdk.workspace = true
+axum = { version = "0.8", default-features = false }
+tokio.workspace = true
+rand.workspace = true
+base64.workspace = true
+
+[lints]
+workspace = true

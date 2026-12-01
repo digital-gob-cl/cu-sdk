@@ -1,0 +1,88 @@
+use cu_sdk::{Client, Config, Error, Identity, LOGIN_COMPLETION_TIMEOUT, PROVIDER_REQUEST_TIMEOUT};
+use std::{collections::HashSet, time::Duration};
+use url::Url;
+
+#[tokio::test]
+async fn production_api_binds_denial_without_contacting_the_provider() {
+    assert_eq!(PROVIDER_REQUEST_TIMEOUT, Duration::from_secs(10));
+    assert_eq!(LOGIN_COMPLETION_TIMEOUT, Duration::from_secs(20));
+    let client = Client::new(
+        Config::new(
+            "test-id".into(),
+            "https://example.gob.cl/callback".into(),
+            "https://example.gob.cl/".into(),
+        ),
+        "synthetic-secret".into(),
+    )
+    .unwrap();
+    let mut states = HashSet::new();
+    for _ in 0..32 {
+        let login = client.begin_login().unwrap();
+        let url = Url::parse(login.authorization_url()).unwrap();
+        let state = url
+            .query_pairs()
+            .find(|(key, _)| key == "state")
+            .unwrap()
+            .1
+            .into_owned();
+        assert_eq!(state.len(), 43);
+        assert!(states.insert(state.clone()));
+        assert!(!login.server_record().contains(&state));
+        assert!(!format!("{login:?}").contains(&state));
+        assert!(matches!(
+            client.bind_callback(&format!("state={state}&code=x"), "wrong"),
+            Err(Error::InvalidState)
+        ));
+        let bound = client
+            .bind_callback(
+                &format!("state={state}&error=access_denied&code=never-exchanged"),
+                &state,
+            )
+            .unwrap();
+        assert_eq!(bound.storage_key(), login.storage_key());
+        assert_eq!(
+            client.complete_login(bound, login.server_record()).await,
+            Err(Error::AccessDenied)
+        );
+    }
+}
+
+#[test]
+fn logout_requires_a_default_and_preserves_configured_order() {
+    let mut config = Config::new(
+        "test-id".into(),
+        "https://example.gob.cl/callback".into(),
+        "https://example.gob.cl/auth/failed".into(),
+    );
+    config
+        .post_logout_uris
+        .push("https://example.gob.cl/".into());
+    let client = Client::new(config.clone(), "synthetic-secret".into()).unwrap();
+    assert_eq!(
+        client.logout_url(),
+        client.logout_url_to(&config.post_logout_uris[0]).unwrap()
+    );
+    assert_ne!(
+        client.logout_url(),
+        client.logout_url_to(&config.post_logout_uris[1]).unwrap()
+    );
+    config.post_logout_uris.clear();
+    assert!(matches!(
+        Client::new(config, "synthetic-secret".into()),
+        Err(Error::InvalidConfiguration {
+            field: "post_logout_uris",
+            reason: "Required"
+        })
+    ));
+}
+
+#[test]
+fn userinfo_cannot_replace_run_with_sub_or_unverified_id_token() {
+    let body = br#"{"sub":"12345678-5","id_token":"unverified"}"#;
+    assert_eq!(Identity::from_userinfo(body), Err(Error::InvalidIdentity));
+    let body = br#"{"sub":"someone-else","RolUnico":{"numero":"10000013","DV":"k","tipo":"run"}}"#;
+    assert_eq!(
+        Identity::from_userinfo(body).unwrap().run.as_str(),
+        "10000013-K"
+    );
+}

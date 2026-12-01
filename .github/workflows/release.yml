@@ -1,0 +1,72 @@
+name: Release
+# Pushing a v<version> tag runs the full SDK contracts workflow, then publishes the
+# Rust crates and Python packages after a maintainer approves the `release` environment.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  version:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: Tag matches every published package version
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          cargo metadata --no-deps --format-version 1 --locked \
+            | jq -e --arg v "$version" '[.packages[] | select(.name == "cu-common" or .name == "cu-sdk") | .version] | length == 2 and all(. == $v)'
+          grep -qx "version = \"$version\"" sdk-uniffi/pyproject.toml
+          grep -qx "version = \"$version\"" adapters/asgi/pyproject.toml
+
+  ci:
+    needs: version
+    uses: ./.github/workflows/ci.yml
+
+  crates:
+    needs: ci
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/checkout@v7
+      # Trusted publishing works once the crates exist on crates.io. The first release
+      # falls back to the environment's CARGO_REGISTRY_TOKEN secret.
+      - id: auth
+        uses: rust-lang/crates-io-auth-action@v1
+        continue-on-error: true
+      - run: cargo publish -p cu-common -p cu-sdk
+        env:
+          CARGO_REGISTRY_TOKEN: ${{ steps.auth.outputs.token || secrets.CARGO_REGISTRY_TOKEN }}
+
+  pypi:
+    needs: ci
+    runs-on: ubuntu-24.04
+    environment: release
+    permissions:
+      contents: read
+      id-token: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          name: release-candidate
+          path: dist
+      - run: |
+          mkdir -p pypi/sdk pypi/asgi
+          mv dist/wheels/claveunica_sdk-* pypi/sdk/
+          mv dist/wheels/claveunica_asgi-* pypi/asgi/
+          ls -l pypi/*
+      # claveunica-asgi depends on claveunica-sdk, so the SDK goes first.
+      # skip-existing lets a rerun finish a partial release with the same files.
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: pypi/sdk
+          skip-existing: true
+      - uses: pypa/gh-action-pypi-publish@release/v1
+        with:
+          packages-dir: pypi/asgi
+          skip-existing: true

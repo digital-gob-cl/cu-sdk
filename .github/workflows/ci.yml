@@ -1,0 +1,205 @@
+name: SDK contracts
+on:
+  push:
+    branches: [main, master]
+  pull_request:
+  workflow_dispatch:
+  # The release workflow runs these same checks before publishing.
+  workflow_call:
+
+permissions:
+  contents: read
+
+# A new push to a pull request cancels its previous run; every other run is kept.
+concurrency:
+  group: ${{ github.workflow }}-${{ github.event.pull_request.number || github.run_id }}
+  cancel-in-progress: true
+
+env:
+  PYTHONUTF8: "1"
+
+jobs:
+  native:
+    # Platform targets run on main/master pushes and manual runs, not on pull requests.
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: macos-15-intel
+            target: x86_64-apple-darwin
+          - runner: macos-15
+            target: aarch64-apple-darwin
+          - runner: windows-2025
+            target: x86_64-pc-windows-msvc
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.22.0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.target }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: pip install maturin==1.11.5
+      - run: npm ci --prefix sdk-js
+      - run: cargo test --workspace --all-targets --locked
+      - run: python tests/verify.py --release
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdk-${{ matrix.target }}
+          path: |
+            target/proof/prod/js/*.node
+            target/proof/prod/js/binding.cjs
+            target/proof/prod/js/index.d.ts
+            target/proof/prod/wheels/*.whl
+            target/proof/prod/adapters/*.whl
+            target/proof/results.json
+
+  linux:
+    # Platform targets run on main/master pushes and manual runs, not on pull requests.
+    if: github.event_name != 'pull_request'
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - runner: ubuntu-24.04
+            libc: glibc
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            libc: glibc
+            arch: arm64
+          - runner: ubuntu-24.04
+            libc: alpine
+            arch: x64
+          - runner: ubuntu-24.04-arm
+            libc: alpine
+            arch: arm64
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: Swatinem/rust-cache@v2
+        with:
+          key: ${{ matrix.libc }}-${{ hashFiles(format('tests/platforms/{0}.Dockerfile', matrix.libc)) }}
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: docker build --build-arg NODE_ARCH=${{ matrix.arch }} -f tests/platforms/${{ matrix.libc }}.Dockerfile -t cu-proof .
+      # Build in the host's restored Rust cache.
+      - run: >-
+          docker run --name cu-proof
+          -v "$PWD/target:/work/target"
+          -v "$HOME/.cargo/registry:/root/.cargo/registry"
+          -v "$HOME/.cargo/git:/root/.cargo/git"
+          cu-proof
+      # The container writes as root; the runner saves the cache.
+      - if: always()
+        run: sudo chown -R "$(id -u):$(id -g)" target "$HOME/.cargo/registry" "$HOME/.cargo/git"
+      - uses: actions/upload-artifact@v7
+        with:
+          name: sdk-linux-${{ matrix.arch }}-${{ matrix.libc }}
+          path: |
+            target/proof/prod/js/*.node
+            target/proof/prod/js/binding.cjs
+            target/proof/prod/js/index.d.ts
+            target/proof/prod/wheels/*.whl
+            target/proof/prod/adapters/*.whl
+            target/proof/results.json
+
+  runtime-compatibility:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - python: "3.14"
+            node: 24.22.3
+          - python: "3.15"
+            node: 26.13.1
+    runs-on: ubuntu-24.04
+    env:
+      RUSTUP_TOOLCHAIN: 1.100.0
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: ${{ matrix.node }}
+      - uses: actions/setup-python@v7
+        with:
+          python-version: ${{ matrix.python }}
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: rustup toolchain install 1.100.0 --profile minimal
+      # Both entries build the same Rust with the same toolchain, so they share one cache.
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: pip install maturin==1.11.5
+      - run: npm ci --prefix sdk-js
+      # Rust tests do not use Python or Node; run them once for this Rust version.
+      - if: matrix.python == '3.14'
+        run: cargo test --workspace --all-targets --locked
+      - run: python tests/verify.py --release
+
+  integration:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.22.0
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.11"
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.4
+      - run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
+        with:
+          save-if: ${{ github.ref == 'refs/heads/main' }}
+      - run: pip install maturin==1.11.5 ruff==0.15.7
+      - run: npm ci && npm ci --prefix sdk-js
+      - run: cargo fmt --all -- --check
+      - run: cargo clippy --workspace --all-targets --locked -- -D warnings
+      - run: ruff check tests tools examples/python adapters && ruff format --check tests tools examples/python adapters
+      - run: npm run format:check
+      - run: python tests/verify.py
+      - run: python tests/hosts.py
+      - run: python tests/smoke_check.py
+      - run: python tests/starters.py
+      - run: npm install --global agent-browser@0.38.1 && agent-browser install --with-deps
+      - run: python tests/browser.py
+      - run: python tests/packaging.py
+
+  assemble:
+    needs: [native, linux, runtime-compatibility, integration]
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22.22.0
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: sdk-*
+          path: artifacts
+      - run: |
+          mkdir -p dist/native dist/wheels
+          find artifacts -name '*.node' -exec cp {} dist/native/ \;
+          find artifacts -name '*.whl' -exec cp {} dist/wheels/ \;
+          cp artifacts/sdk-x86_64-apple-darwin/prod/js/{binding.cjs,index.d.ts} dist/native/
+          npm ci --prefix sdk-js
+          python tools/package.py dist/native
+          pipx run maturin==1.11.5 sdist --manifest-path sdk-uniffi/Cargo.toml --out dist/wheels
+          pipx run twine check --strict dist/wheels/*
+      - uses: actions/upload-artifact@v7
+        with:
+          name: release-candidate
+          path: dist/

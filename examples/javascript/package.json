@@ -1,0 +1,8 @@
+{
+  "name": "claveunica-host-example",
+  "private": true,
+  "type": "module",
+  "dependencies": {
+    "claveunica-server": "0.1.0"
+  }
+}

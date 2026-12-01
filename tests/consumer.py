@@ -1,0 +1,121 @@
+"""Installed-wheel consumer. No source-tree imports or replacement OAuth logic."""
+
+import asyncio
+import gc
+import json
+import sys
+
+from claveunica import Client, ErrorCode, SdkError, validate_run
+
+clients = {}
+callbacks = {}
+serial = 0
+
+
+def identity(person):
+    return {"run": person.run, "nombres": person.nombres, "apellidos": person.apellidos}
+
+
+def failure(error):
+    assert isinstance(error.code, ErrorCode)
+    assert error.code.name.replace("_", "").lower() == error.code_name.lower()
+    return {
+        "error": error.code_name,
+        "message": str(error),
+        "field": error.field,
+        "reason": error.reason,
+    }
+
+
+async def execute(data):
+    global serial
+    client = clients.get(data.get("client"))
+    op = data["op"]
+    if op == "new":
+        args = [data["clientId"], data["secret"], data["redirect"], data["logout"]]
+        value = (
+            Client.for_testing(
+                *args,
+                data["origin"],
+                data.get("time"),
+                additional_post_logout_uris=data.get("additionalLogoutUris"),
+            )
+            if data.get("origin")
+            else Client(
+                client_id=data["clientId"],
+                client_secret=data["secret"],
+                redirect_uri=data["redirect"],
+                post_logout_uri=data["logout"],
+                additional_post_logout_uris=data.get("additionalLogoutUris"),
+                **({"cookie_name": data["cookieName"]} if "cookieName" in data else {}),
+            )
+        )
+        serial += 1
+        clients[serial] = value
+        return {"client": serial, "testApi": hasattr(Client, "for_testing")}
+    if op == "run":
+        return {"run": validate_run(data["value"])}
+    if op == "begin":
+        login = client.begin_login()
+        return {
+            "url": login.authorization_url(),
+            "cookie": login.set_cookie(),
+            "key": login.storage_key(),
+            "expiry": login.expires_at(),
+            "record": login.server_record(),
+            "implicit": repr(login),
+        }
+    if op == "bind":
+        callback = client.bind_callback(data["query"], data["cookie"])
+        serial += 1
+        callbacks[serial] = callback
+        return {"callback": serial, "key": callback.storage_key(), "implicit": repr(callback)}
+    if op == "complete":
+        return identity(await client.complete_login(callbacks[data["callback"]], data["record"]))
+    if op == "race":
+        results = await asyncio.gather(
+            *(client.complete_login(callbacks[data["callback"]], data["record"]) for _ in range(2)),
+            return_exceptions=True,
+        )
+        return {
+            "results": [
+                failure(value) if isinstance(value, SdkError) else identity(value)
+                for value in results
+            ]
+        }
+    if op == "responsive":
+        ticks = 0
+
+        async def ticker():
+            nonlocal ticks
+            while True:
+                await asyncio.sleep(0.005)
+                ticks += 1
+
+        timer = asyncio.create_task(ticker())
+        try:
+            pending = asyncio.create_task(
+                client.complete_login(callbacks.pop(data["callback"]), data["record"])
+            )
+            del clients[data["client"]]
+            gc.collect()
+            return {**identity(await pending), "ticks": ticks}
+        finally:
+            timer.cancel()
+    if op == "logout":
+        return {"url": client.logout_url(), "cookie": client.clear_cookie()}
+    if op == "logoutTo":
+        return {"url": client.logout_url_to(data["destination"])}
+    raise ValueError("Unknown test operation")
+
+
+async def main():
+    for line in sys.stdin:
+        try:
+            value = await execute(json.loads(line))
+        except SdkError as error:
+            value = failure(error)
+        print(json.dumps(value), flush=True)
+
+
+asyncio.run(main())

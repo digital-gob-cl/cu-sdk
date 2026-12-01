@@ -1,0 +1,4 @@
+**/node_modules/
+sdk-js/binding.cjs
+sdk-js/index.d.ts
+web/assets/

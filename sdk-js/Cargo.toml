@@ -1,0 +1,25 @@
+[package]
+name = "cu-sdk-js"
+description = "Bun and Node adapter for the ClaveÚnica Rust SDK"
+publish = false
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+
+[lib]
+crate-type = ["cdylib"]
+test = false
+
+[dependencies]
+cu-sdk.workspace = true
+napi.workspace = true
+napi-derive.workspace = true
+zeroize.workspace = true
+
+[build-dependencies]
+napi-build = "2"
+
+[lints]
+workspace = true

@@ -1,0 +1,28 @@
+[package]
+name = "cu-sdk"
+description = "Server-side ClaveÚnica authentication with browser-bound state and PKCE"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+repository.workspace = true
+keywords = ["claveunica", "chile", "oauth2", "openid", "pkce"]
+categories = ["authentication", "web-programming"]
+
+[dependencies]
+cu-common.workspace = true
+base64.workspace = true
+rand.workspace = true
+reqwest.workspace = true
+secrecy.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+sha2.workspace = true
+subtle.workspace = true
+tokio.workspace = true
+url.workspace = true
+zeroize.workspace = true
+percent-encoding = "2"
+
+[lints]
+workspace = true

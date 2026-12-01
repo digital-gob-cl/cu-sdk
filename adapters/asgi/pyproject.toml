@@ -1,0 +1,16 @@
+[build-system]
+requires = ["setuptools==84.1.0"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "claveunica-asgi"
+version = "0.1.0"
+description = "Opt-in ASGI handlers with application-owned sessions for claveunica-sdk"
+readme = "README.md"
+requires-python = ">=3.11"
+license = "Apache-2.0"
+license-files = ["LICENSE"]
+dependencies = ["claveunica-sdk==0.1.0"]
+
+[tool.setuptools.package-data]
+claveunica_asgi = ["py.typed"]

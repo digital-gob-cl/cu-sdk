@@ -1,0 +1,91 @@
+@font-face {
+  font-family: "Roboto";
+  src: url("./assets/roboto-latin-wght-normal.woff2") format("woff2");
+  font-style: normal;
+  font-weight: 100 900;
+  font-display: swap;
+}
+
+.btn-cu {
+  box-sizing: border-box;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: fit-content;
+  max-width: 100%;
+  min-height: 48px;
+  padding: 8px 14px;
+  border: 0;
+  border-radius: 0;
+  background: #0f69c4;
+  color: #fff;
+  font-family: "Roboto", sans-serif;
+  font-size: 1rem;
+  font-weight: 700;
+  line-height: 2rem;
+  text-align: center;
+  text-decoration: none;
+  user-select: none;
+  cursor: pointer;
+}
+
+.btn-cu:visited {
+  color: #fff;
+}
+
+.btn-cu:hover,
+.btn-cu:focus {
+  background: #0b4e91;
+  text-decoration: none;
+}
+
+.btn-cu:focus {
+  outline: 4px solid #ffbe5c;
+  outline-offset: 0;
+}
+
+.btn-cu:active {
+  background: #07305a;
+}
+
+.btn-cu .cl-claveunica {
+  flex: 0 0 24px;
+  width: 24px;
+  height: 24px;
+  margin-right: 4px;
+  background: url("./assets/cu-blanco.svg") no-repeat center / 24px 24px;
+}
+
+.btn-cu .text {
+  padding-left: 4px;
+}
+
+.btn-cu.rounded-middle {
+  border-radius: 4px;
+}
+
+.btn-cu.rounded-full {
+  border-radius: 99px;
+}
+
+.btn-cu.btn-color-highContrast {
+  background: #625af6;
+}
+
+.btn-cu.btn-color-highContrast:hover,
+.btn-cu.btn-color-highContrast:focus {
+  background: #4943b6;
+}
+
+.btn-cu.btn-color-highContrast:focus {
+  outline-color: #d8d7fa;
+}
+
+.btn-cu.btn-color-highContrast:active {
+  background: #2d2971;
+}
+
+.btn-cu.btn-fw {
+  width: 100%;
+  max-width: 550px;
+}
