@@ -2,6 +2,15 @@
 
 What each version contains. The [release guide](docs/RELEASE.md) describes how to publish one.
 
+## 0.1.1
+
+Security and compatibility fixes reported by 7TYPX Research. See the [security policy](SECURITY.md).
+
+- Update `serde_json` to 1.0.157 (RUSTSEC-2026-0650) and `url` to 2.5.9 (RUSTSEC-2026-0592) in every package and native binary.
+- Accept RUNs of one to eight digits, so people with RUNs below 1.000.000 can log in.
+- `claveunica-server`: the release workflow publishes the seven native packages before the main package, with npm trusted publishing.
+- Pin every GitHub Action in CI and release to a commit.
+
 ## 0.1.0
 
 First release.

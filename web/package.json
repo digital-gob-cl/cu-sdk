@@ -1,6 +1,6 @@
 {
   "name": "claveunica-web",
-  "version": "0.1.0",
+  "version": "0.1.1",
   "description": "Official ClaveÚnica button styling and same-origin browser helper",
   "license": "Apache-2.0",
   "repository": {

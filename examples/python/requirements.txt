@@ -1,3 +1,3 @@
-claveunica-sdk==0.1.0
-claveunica-asgi==0.1.0
+claveunica-sdk==0.1.1
+claveunica-asgi==0.1.1
 uvicorn==0.34.3

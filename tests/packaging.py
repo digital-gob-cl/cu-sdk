@@ -22,7 +22,7 @@ def snippets(document, language):
 
 
 def main():
-    version = "0.1.0"
+    version = "0.1.1"
     javascript = OUT / "prod/consumer/node"
     shutil.copy2(ROOT / "tests/consumer.ts", javascript / "consumer.ts")
     js_readme = (javascript / "node_modules/claveunica-server/README.md").read_text()
@@ -185,7 +185,7 @@ def main():
     sources = ROOT / "target/package"
     run(["cargo", "package", "--allow-dirty", "-p", "cu-common"])
     # Cargo treats registry versions as immutable, including its temporary package registry.
-    # Verify against the freshly packaged dependency, not a cached earlier v0.1.0 candidate.
+    # Verify against the freshly packaged dependency, not a cached earlier candidate.
     run(
         [
             "cargo",

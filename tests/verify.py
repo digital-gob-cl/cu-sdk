@@ -127,8 +127,8 @@ def install(kind):
     (adapter_wheel,) = (destination / "adapters").glob("*.whl")
     run([python, "-m", "pip", "install", "--no-index", "--no-deps", adapter_wheel])
     run([python, "-m", "pip", "install", "uvicorn==0.34.3"])
-    package = destination / "claveunica-server-0.1.0.tgz"
-    natives = list(destination.glob("claveunica-server-*-0.1.0.tgz"))
+    package = destination / "claveunica-server-0.1.1.tgz"
+    natives = list(destination.glob("claveunica-server-*-0.1.1.tgz"))
     assert len(natives) == 1, "one native npm prebuild per tested target"
     for runtime in ("node", "bun"):
         directory = consumer / runtime
