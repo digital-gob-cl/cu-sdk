@@ -17,19 +17,20 @@ Publish dependencies first: `cu-common` before `cu-sdk` before `cu-axum`, native
 
 ### Publish from CI
 
-[`release.yml`](../.github/workflows/release.yml) publishes `cu-common`, `cu-sdk`, `claveunica-sdk` (seven wheels and the source distribution) and `claveunica-asgi`. `cu-axum` and the npm packages stay manual for now.
+[`release.yml`](../.github/workflows/release.yml) publishes `cu-common`, `cu-sdk`, `claveunica-sdk` (seven wheels and the source distribution), `claveunica-asgi`, the seven native npm packages, `claveunica-server` and `claveunica-web`. `cu-axum` stays manual for now.
 
 **One-time setup**
 
 1. In the GitHub repository, create the `release` environment under Settings → Environments. Add the maintainers as required reviewers and limit deployments to `v*` tags.
 2. On PyPI, add a pending trusted publisher in the organization for `claveunica-sdk` and for `claveunica-asgi`: repository `digital-gob-cl/cu-sdk`, workflow `release.yml`, environment `release`.
 3. For the first crates.io release, add a `CARGO_REGISTRY_TOKEN` secret to the `release` environment, scoped to `publish-new` and `publish-update`. After `cu-common` and `cu-sdk` exist, configure trusted publishing for both crates on crates.io (same repository, workflow and environment) and delete the secret.
+4. On npm, configure trusted publishing (same repository, workflow and environment) for `claveunica-server`, `claveunica-web` and each name in `claveunica-server`'s `optionalDependencies`. npm configures only existing packages, so publish a missing name by hand first, from the account that owns `claveunica-server`.
 
 **Each release**
 
 1. Update the version in every package and add its entry to [RELEASES.md](../RELEASES.md). Merge to `main`.
 2. Tag the reviewed commit and push the tag: `git tag v<version> && git push origin v<version>`.
 3. The workflow checks that the tag matches every package version, runs the full CI matrix and assembles the candidate.
-4. Approve both `release` jobs in GitHub. Each registry then receives only the files CI tested.
+4. Approve the three `release` jobs in GitHub. Each registry then receives only the files CI tested.
 
-A rerun finishes a partial PyPI upload without replacing existing files. crates.io refuses a version that already exists, so rerun only the jobs that failed.
+A rerun finishes a partial PyPI or npm upload without replacing existing files; npm stops if a published version differs from the candidate. crates.io refuses a version that already exists, so rerun only the jobs that failed.

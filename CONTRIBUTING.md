@@ -32,9 +32,8 @@ entiende cada cambio.
 
 ## Seguridad
 
-Reporta las vulnerabilidades a
-[ciberseguridad@digital.gob.cl](mailto:ciberseguridad@digital.gob.cl), con los pasos para
-reproducirlas. Usa ese correo en lugar de un issue público.
+Reporta las vulnerabilidades según la [política de seguridad](SECURITY.md), no en un issue
+público.
 
 ## Licencia
 

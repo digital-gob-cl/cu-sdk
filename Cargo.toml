@@ -18,12 +18,12 @@ rand = "0.9"
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 secrecy = "0.8"
 serde = { version = "1", features = ["derive"] }
-serde_json = "1"
+serde_json = "1.0.157"
 sha2 = "0.10"
 subtle = "2"
 thiserror = "2"
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "time", "net"] }
-url = "2.5"
+url = "2.5.9"
 zeroize = { version = "1", features = ["derive"] }
 uniffi = { version = "=0.30.0", features = ["tokio"] }
 napi = { version = "3", default-features = false, features = ["napi4", "tokio_rt"] }

@@ -123,9 +123,8 @@ Antes de cada commit, verifica que pasen [todas las revisiones](docs/CODESTYLE.m
 
 ## Seguridad
 
-¿Encontraste una vulnerabilidad? Escribe a
-[ciberseguridad@digital.gob.cl](mailto:ciberseguridad@digital.gob.cl?subject=Clave%C3%9Anica%20SDK%3A%20Reporte%20de%20vulnerabilidad)
-con los pasos para reproducirla. Usa ese correo en lugar de un issue público.
+¿Encontraste una vulnerabilidad? Repórtala según la [política de seguridad](SECURITY.md), no en un
+issue público.
 
 ## Cómo contribuir
 
