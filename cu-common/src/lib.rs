@@ -74,7 +74,7 @@ impl Error {
     }
 }
 
-/// Canonical, checksum-validated RUN. Keeps the source's 7–8 digit range for v0.1.
+/// Canonical, checksum-validated RUN of one to eight digits.
 #[derive(Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "String", into = "String")]
 pub struct Run(String);
@@ -86,7 +86,7 @@ impl Run {
         }
         let value = value.replace('.', "").to_ascii_uppercase();
         let (number, check) = value.split_once('-').ok_or(Error::InvalidIdentity)?;
-        if !(7..=8).contains(&number.len())
+        if !(1..=8).contains(&number.len())
             || number.starts_with('0')
             || !number.bytes().all(|b| b.is_ascii_digit())
         {

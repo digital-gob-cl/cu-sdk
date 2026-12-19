@@ -93,7 +93,7 @@ Local tests use a synthetic provider; they do not establish real-provider behavi
 
 - All required CI targets pass.
 - In the authorized sandbox: real login, logout and re-login, denied-user logout, registered URIs, and PKCE probes with correct, missing and wrong verifiers, each using a fresh code.
-- The RUN range is confirmed by the provider; v0.1 keeps the existing application's seven/eight digits.
+- The RUN range is confirmed by the provider. The manual gives none, so the SDK accepts one to eight digits rather than the existing application's seven/eight, which would lock out RUNs below 1.000.000.
 - Publisher access is confirmed on each registry.
 
 The [release guide](RELEASE.md) describes publishing. Publication needs the maintainer's approval.

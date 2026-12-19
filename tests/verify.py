@@ -405,9 +405,12 @@ def check(consumer, provider=None):
         ("10.000.013-k", "10000013-K"),
         ("10000004-0", "10000004-0"),
         ("1234567-4", "1234567-4"),
+        ("999.999-k", "999999-K"),
+        ("123-6", "123-6"),
+        ("1-9", "1-9"),
     ):
         assert consumer.call("run", value=value) == {"run": expected}
-    for value in ("12345678-4", "01234567-4", "0-0", "123-6", "123456789-6"):
+    for value in ("12345678-4", "01234567-4", "0-0", "-0", "123-5", "123456789-6"):
         assert consumer.call("run", value=value)["error"] == "InvalidIdentity"
     first, state = begin(consumer, client)
     second, other = begin(consumer, client)
