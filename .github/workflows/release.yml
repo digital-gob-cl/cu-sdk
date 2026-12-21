@@ -100,7 +100,8 @@ jobs:
             local file="$1-$version.tgz" published
             published=$(npm view "$1@$version" dist.integrity 2>/dev/null || true)
             if [ -z "$published" ]; then
-              npm publish "$file" --access public
+              # Verbose output includes npm's reason when the trusted-publishing exchange fails.
+              npm publish "$file" --access public --loglevel verbose
             elif [ "$published" != "sha512-$(openssl dgst -sha512 -binary "$file" | base64 -w0)" ]; then
               echo "::error::$1@$version on npm is not the tested candidate"
               exit 1
