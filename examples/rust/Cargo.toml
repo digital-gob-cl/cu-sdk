@@ -17,7 +17,7 @@ sha2.workspace = true
 subtle.workspace = true
 url.workspace = true
 axum = "0.8"
-sqlx = { version = "0.8", default-features = false, features = ["runtime-tokio", "sqlite"] }
+sqlx = { version = "0.9.1", default-features = false, features = ["runtime-tokio", "sqlite"] }
 
 [lints]
 workspace = true
