@@ -228,7 +228,7 @@ class Consumer:
         assert self.process.returncode == 0, f"{self.language}: consumer process failed"
         logs = self.stderr_path.read_text()
         assert SECRET not in logs and "SYNTHETIC_TOKEN_" not in logs, "secrets in stderr"
-        assert not logs.strip(), f"unexpected consumer stderr: {self.stderr_path}"
+        assert not logs.strip("\r\n"), f"unexpected consumer stderr: {self.stderr_path}"
 
 
 def new(consumer, provider=None, **overrides):

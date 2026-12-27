@@ -170,6 +170,7 @@ jobs:
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
       - run: ruff check tests tools examples/python adapters && ruff format --check tests tools examples/python adapters
       - run: npm run format:check
+      - run: npm run lint && python tools/check_text.py
       - run: python tests/verify.py
       - run: python tests/hosts.py
       - run: python tests/smoke_check.py

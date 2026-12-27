@@ -1,0 +1,13 @@
+# These methods follow Unicode, but HTTP and ClaveÚnica fields are ASCII.
+disallowed-methods = [
+  { path = "str::trim", reason = "drops Unicode whitespace; use cu_sdk::read_cookie for cookies, or trim_ascii / trim_matches" },
+  { path = "str::trim_start", reason = "drops Unicode whitespace; use trim_ascii_start or trim_start_matches" },
+  { path = "str::trim_end", reason = "drops Unicode whitespace; use trim_ascii_end or trim_end_matches" },
+  { path = "str::split_whitespace", reason = "splits on Unicode whitespace; use split_ascii_whitespace" },
+  { path = "str::to_lowercase", reason = "folds Unicode into ASCII, such as the Kelvin sign into k; use to_ascii_lowercase" },
+  { path = "str::to_uppercase", reason = "folds Unicode into ASCII, such as dotless i into I; use to_ascii_uppercase" },
+  { path = "char::is_whitespace", reason = "accepts Unicode whitespace; use is_ascii_whitespace" },
+  { path = "char::is_numeric", reason = "accepts Unicode digits; use is_ascii_digit" },
+  { path = "char::is_alphanumeric", reason = "accepts Unicode letters; use is_ascii_alphanumeric" },
+  { path = "char::is_alphabetic", reason = "accepts Unicode letters; use is_ascii_alphabetic" },
+]

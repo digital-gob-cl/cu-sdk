@@ -115,7 +115,7 @@ def main():
         )
         metadata = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
         python_readme = message_from_string(wheel.read(metadata).decode("utf-8")).get_payload()
-        assert python_readme.strip() == (ROOT / "sdk-uniffi/README.md").read_text().strip()
+        assert python_readme.strip("\n") == (ROOT / "sdk-uniffi/README.md").read_text().strip("\n")
         wheel.extractall(mismatch)
     python = (
         OUT / "prod/consumer/venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")

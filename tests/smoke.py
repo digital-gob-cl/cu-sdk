@@ -192,7 +192,7 @@ def cookie(response, name, *, flow=False):
         if value.startswith(name + "=")
     ]
     check(len(values) == 1, "expected exactly one named cookie")
-    attributes = {part.strip().lower() for part in values[0].split(";")[1:]}
+    attributes = {part.strip(" ").lower() for part in values[0].split(";")[1:]}
     check({"secure", "httponly"} <= attributes, "cookie protections missing")
     if flow:
         check(
@@ -339,7 +339,7 @@ class Checks:
     def finish(self):
         check(not self.provider.violations and not self.provider.leaks, "provider wire violation")
         output = self.app.logs()
-        check(output.strip(), "fixture must capture application telemetry")
+        check(output.strip("\r\n"), "fixture must capture application telemetry")
         for value in self.sensitive | self.provider.verifiers:
             check(
                 value not in output and json.dumps(value)[1:-1] not in output,
