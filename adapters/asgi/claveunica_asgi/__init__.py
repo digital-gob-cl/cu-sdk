@@ -7,7 +7,7 @@ import time
 from types import MappingProxyType
 from typing import Any, Generic, Literal, Protocol, TypeVar
 
-from claveunica import Client, Identity, SdkError
+from claveunica import Client, Identity, SdkError, read_cookie
 
 C = TypeVar("C")
 
@@ -21,15 +21,11 @@ class Request:
         values = [v for k, v in self.scope["headers"] if k.lower() == name.lower().encode("ascii")]
         return values[0].decode("latin-1") if len(values) == 1 else None
 
+    def cookie_header(self) -> bytes:
+        return b"; ".join(v for k, v in self.scope["headers"] if k.lower() == b"cookie")
+
     def cookie(self, name: str) -> str:
-        values = [
-            part.strip()[len(name) + 1 :]
-            for key, value in self.scope["headers"]
-            if key.lower() == b"cookie"
-            for part in value.decode("latin-1").split(";")
-            if part.strip().startswith(name + "=")
-        ]
-        return values[0] if len(values) == 1 else ""
+        return read_cookie(self.cookie_header(), name) or ""
 
     async def body(self, limit: int) -> bytes:
         result = bytearray()
@@ -117,7 +113,6 @@ class Handlers(Generic[C]):
         self.on_event = on_event
         self.limit, self.in_flight = max_concurrent_callbacks, 0
         self.clear_cookie = client.clear_cookie()
-        self.cookie_name = self.clear_cookie.split("=", 1)[0]
 
     async def login(self, scope, receive, send):
         await self._handle("login", scope, receive, send)
@@ -186,8 +181,8 @@ class Handlers(Generic[C]):
                     303, (*_cookies(result.cookies), self.clear_cookie), self.client.logout_url()
                 )
             try:
-                callback = self.client.bind_callback(
-                    scope.get("query_string", b"").decode("ascii"), request.cookie(self.cookie_name)
+                callback = self.client.bind_callback_from_cookies(
+                    scope.get("query_string", b"").decode("ascii"), request.cookie_header()
                 )
             except Exception as error:
                 code = error.code_name if isinstance(error, SdkError.Refused) else "RequestRejected"

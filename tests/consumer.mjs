@@ -1,4 +1,10 @@
-import { Client, ErrorCode, isSdkError, validateRun } from "claveunica-server";
+import {
+  Client,
+  ErrorCode,
+  isSdkError,
+  readCookie,
+  validateRun,
+} from "claveunica-server";
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 
@@ -51,6 +57,8 @@ async function execute(input) {
         testApi: typeof Client.forTesting === "function",
       };
     }
+    case "cookie":
+      return { value: readCookie(input.header, "__Host-cu_state") };
     case "run":
       return { run: validateRun(input.value) };
     case "begin": {
@@ -65,7 +73,7 @@ async function execute(input) {
       };
     }
     case "bind": {
-      const value = client.bindCallback(input.query, input.cookie);
+      const value = client.bindCallbackFromCookies(input.query, input.cookie);
       callbacks.set(++serial, value);
       return {
         callback: serial,

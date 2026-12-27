@@ -840,4 +840,5 @@ module.exports.Client = nativeBinding.Client
 module.exports.Login = nativeBinding.Login
 module.exports.ErrorCode = nativeBinding.ErrorCode
 module.exports.isSdkError = nativeBinding.isSdkError
+module.exports.readCookie = nativeBinding.readCookie
 module.exports.validateRun = nativeBinding.validateRun

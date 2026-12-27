@@ -63,18 +63,10 @@ mod consumer {
         Ok(URL_SAFE_NO_PAD.encode(bytes))
     }
     fn cookie(headers: &HeaderMap, name: &str) -> String {
-        let values: Vec<_> = headers
-            .get_all(header::COOKIE)
-            .iter()
-            .filter_map(|v| v.to_str().ok())
-            .flat_map(|v| v.split(';'))
-            .filter_map(|v| v.trim().strip_prefix(&format!("{name}=")))
-            .collect();
-        if values.len() == 1 {
-            values[0].into()
-        } else {
-            String::new()
-        }
+        let cookies = headers.get_all(header::COOKIE);
+        cu_sdk::read_cookie(cookies.iter().map(HeaderValue::as_bytes), name)
+            .unwrap_or_default()
+            .into()
     }
     fn session_cookie(value: &str, age: u32) -> String {
         format!(

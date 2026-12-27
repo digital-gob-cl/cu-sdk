@@ -40,7 +40,7 @@ let client = Client::new(Config::new(client_id, redirect_uri, logout_uri), clien
 let login = client.begin_login()?;
 
 // Retorno: consume el registro guardado y obtén el RUN validado
-let callback = client.bind_callback(raw_query, state_cookie)?;
+let callback = client.bind_callback_from_cookies(raw_query, cookie_headers)?;
 let identity = client.complete_login(callback, &record).await?;
 ```
 

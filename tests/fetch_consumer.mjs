@@ -1,5 +1,5 @@
 // Installed-package consumer: its own SQLite schema, context, session policy and routes.
-import { Client } from "claveunica-server";
+import { Client, readCookie } from "claveunica-server";
 import { createFetchHandlers } from "claveunica-server/fetch";
 import { createInterface } from "node:readline";
 import { createHash, randomBytes, timingSafeEqual } from "node:crypto";
@@ -45,13 +45,8 @@ async function transaction(operation) {
   }
 }
 
-function sessionCookie(request) {
-  const cookies = (request.headers.get("cookie") ?? "")
-    .split(";")
-    .map((v) => v.trim())
-    .filter((v) => v.startsWith("__Host-app_session="));
-  return cookies.length === 1 ? cookies[0].split("=")[1] : "";
-}
+const sessionCookie = (request) =>
+  readCookie(request.headers.get("cookie"), "__Host-app_session") ?? "";
 
 async function respond(input) {
   const response = await handlers[input.handler](

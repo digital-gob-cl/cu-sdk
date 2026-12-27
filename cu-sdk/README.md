@@ -58,7 +58,7 @@ Choose the destination in your server code, never from request parameters. An un
 
 ## Finish a login
 
-1. Call `client.bind_callback(raw_query, state_cookie)` before you touch storage. Pass the raw query, with any repeated parameters.
+1. Call `client.bind_callback_from_cookies(raw_query, cookie_headers)` before you touch storage. Pass the raw query, with any repeated parameters, and every raw `Cookie` header. Read your session cookie with `cu_sdk::read_cookie`.
 2. Delete the unexpired record at `callback.storage_key()` in one atomic operation, and **commit** the deletion.
 3. Call `client.complete_login(callback, &record).await`. It returns the verified `Identity`, never provider tokens.
 4. Authorize `identity.run` with your own rules and create a new session.

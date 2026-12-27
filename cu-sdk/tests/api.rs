@@ -1,4 +1,7 @@
-use cu_sdk::{Client, Config, Error, Identity, LOGIN_COMPLETION_TIMEOUT, PROVIDER_REQUEST_TIMEOUT};
+use cu_sdk::{
+    Client, Config, Error, Identity, LOGIN_COMPLETION_TIMEOUT, PROVIDER_REQUEST_TIMEOUT,
+    read_cookie,
+};
 use std::{collections::HashSet, time::Duration};
 use url::Url;
 
@@ -30,13 +33,17 @@ async fn production_api_binds_denial_without_contacting_the_provider() {
         assert!(!login.server_record().contains(&state));
         assert!(!format!("{login:?}").contains(&state));
         assert!(matches!(
-            client.bind_callback(&format!("state={state}&code=x"), "wrong"),
+            client.bind_callback_from_cookies(
+                &format!("state={state}&code=x"),
+                [b"__Host-cu_state=wrong".as_slice()]
+            ),
             Err(Error::InvalidState)
         ));
+        let cookie = format!("__Host-cu_state={state}");
         let bound = client
-            .bind_callback(
+            .bind_callback_from_cookies(
                 &format!("state={state}&error=access_denied&code=never-exchanged"),
-                &state,
+                [cookie.as_bytes()],
             )
             .unwrap();
         assert_eq!(bound.storage_key(), login.storage_key());
@@ -45,6 +52,22 @@ async fn production_api_binds_denial_without_contacting_the_provider() {
             Err(Error::AccessDenied)
         );
     }
+}
+
+#[test]
+fn cookie_names_match_byte_for_byte_after_any_unicode_character() {
+    for character in '\0'..=char::MAX {
+        let header = format!("a=1; {character}__Host-x=v");
+        let expected = matches!(character, ' ' | '\t' | ';').then_some("v");
+        assert_eq!(
+            read_cookie([header.as_bytes()], "__Host-x"),
+            expected,
+            "{character:?}"
+        );
+    }
+    let split = [b"a=\xff".as_slice(), b"__Host-x=v"];
+    assert_eq!(read_cookie(split, "__Host-x"), Some("v"));
+    assert_eq!(read_cookie([split[1], split[1]], "__Host-x"), None);
 }
 
 #[test]

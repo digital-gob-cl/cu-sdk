@@ -59,7 +59,7 @@ Choose the destination in your server code, never from request parameters. An un
 
 ## Finish a login
 
-1. Call `client.bindCallback(rawQuery, stateCookie)` before you touch storage. Pass the original query without `?`, with any repeated parameters.
+1. Call `client.bindCallbackFromCookies(rawQuery, cookieHeader)` before you touch storage. Pass the original query without `?`, with any repeated parameters, and the raw `Cookie` header: `request.headers.get("cookie")`, or `req.headers.cookie` in Node.js and Express. Read your session cookie with `readCookie(cookieHeader, "__Host-session")`.
 2. Delete the unexpired record at `callback.storageKey()` in one atomic operation, and **commit** the deletion. If the record is missing or the commit is uncertain, stop.
 3. Call `await client.completeLogin(callback, serverRecord)`. It returns `run`, `nombres` and `apellidos`, never provider tokens.
 4. Authorize the RUN with your own rules and create a new session.
@@ -77,7 +77,7 @@ See the [complete Bun and Node.js host with SQLite](https://github.com/digital-g
 import { ErrorCode, isSdkError } from "claveunica-server";
 
 try {
-  client.bindCallback("", "");
+  client.bindCallbackFromCookies("", null);
 } catch (error) {
   if (!isSdkError(error)) throw error;
   if (error.code === ErrorCode.InvalidState) {

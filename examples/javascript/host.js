@@ -1,4 +1,4 @@
-import { Client, isSdkError } from "claveunica-server";
+import { Client, isSdkError, readCookie } from "claveunica-server";
 import { createFetchHandlers } from "claveunica-server/fetch";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
 import { readFileSync } from "node:fs";
@@ -141,13 +141,8 @@ const headers = {
 const cookie = (value, age) =>
   `__Host-cu_session=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
 
-function getCookie(request, name) {
-  const values = (request.headers.get("cookie") ?? "")
-    .split(";")
-    .map((part) => part.trim())
-    .filter((part) => part.startsWith(name + "="));
-  return values.length === 1 ? values[0].slice(name.length + 1) : "";
-}
+const getCookie = (request, name) =>
+  readCookie(request.headers.get("cookie"), name) ?? "";
 
 function page(identity, csrf) {
   const content = identity

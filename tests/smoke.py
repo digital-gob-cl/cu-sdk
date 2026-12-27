@@ -203,6 +203,10 @@ def cookie(response, name, *, flow=False):
     return values[0].split(";", 1)[0]
 
 
+# Prefixes that browsers keep as part of the next cookie's name.
+LOOKALIKES = ("a=1; \xa0", "a=1; \x85", "a=1; \xc2\xa0", "a=1; \xc2\x85")
+
+
 class Checks:
     def __init__(self, app, provider, *, durable=True):
         self.app = app
@@ -350,6 +354,8 @@ def quick(c):
     identity = c.app.session(session)
     check(identity is not None and identity[0] == "12345678-5", "authenticated identity missing")
     c.calls(code, 1, 1)
+    for prefix in LOOKALIKES:
+        check(c.app.session(prefix + session) is None, "look-alike session cookie accepted")
     c.provider_logout(c.request(c.app.logout(session)))
     check(c.app.session(session) is None, "logout left session usable")
 
@@ -390,6 +396,8 @@ def login_logout(c):
 def binding(c):
     established, _, _ = c.flow("PRIVATE_EXISTING_SESSION")
     session = c.success(c.request(established))
+    for prefix in LOOKALIKES:
+        check(c.app.session(prefix + session) is None, "look-alike session cookie accepted")
     original, code, key = c.flow()
     newer, _, newer_key = c.flow("PRIVATE_NEWER_CONTEXT")
     for request in (
@@ -398,6 +406,10 @@ def binding(c):
         replace(
             original,
             headers={"Cookie": original.headers["Cookie"] + "; " + original.headers["Cookie"]},
+        ),
+        *(
+            replace(original, headers={"Cookie": p + original.headers["Cookie"]})
+            for p in LOOKALIKES
         ),
         replace(original, path=original.path + "&state=wrong"),
         replace(original, path=original.path + "&code=other"),

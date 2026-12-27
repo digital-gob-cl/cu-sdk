@@ -145,6 +145,31 @@ fn random() -> Result<String, Error> {
     Ok(URL_SAFE_NO_PAD.encode(bytes.as_ref()))
 }
 
+/// Read a cookie from raw `Cookie` headers by its exact name. `None` unless it appears once.
+pub fn read_cookie<'a>(headers: impl IntoIterator<Item = &'a [u8]>, name: &str) -> Option<&'a str> {
+    let mut found = None;
+    for mut pair in headers
+        .into_iter()
+        .flat_map(|header| header.split(|byte| *byte == b';'))
+    {
+        while let [b' ' | b'\t', rest @ ..] | [rest @ .., b' ' | b'\t'] = pair {
+            pair = rest;
+        }
+        let Some(value) = pair
+            .strip_prefix(name.as_bytes())
+            .and_then(|rest| rest.strip_prefix(b"="))
+        else {
+            continue;
+        };
+        if found.replace(value).is_some() {
+            return None;
+        }
+    }
+    found
+        .filter(|value| value.is_ascii())
+        .and_then(|value| std::str::from_utf8(value).ok())
+}
+
 fn state_valid(value: &str) -> bool {
     value.len() == 43
         && URL_SAFE_NO_PAD
@@ -376,9 +401,15 @@ impl Client {
         self.cookie("", 0)
     }
 
-    /// Validate the original query (without `?`) and browser cookie before storage access.
+    /// Validate the original query (without `?`) and raw `Cookie` headers before storage access.
     /// Preserves duplicate-parameter detection and makes no network call.
-    pub fn bind_callback(&self, query: &str, state_cookie: &str) -> Result<Callback, Error> {
+    pub fn bind_callback_from_cookies<'a>(
+        &self,
+        query: &str,
+        cookie_headers: impl IntoIterator<Item = &'a [u8]>,
+    ) -> Result<Callback, Error> {
+        let state_cookie =
+            read_cookie(cookie_headers, &self.config.cookie_name).unwrap_or_default();
         if query.len() > 8192 {
             return Err(Error::InvalidCallback);
         }

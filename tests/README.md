@@ -109,7 +109,7 @@ Close database and log handles on every exit, with or without the helper. The ru
 | Scenario | What it checks |
 | --- | --- |
 | `login_logout` | Unique state, saved flows, two identities finishing in reverse order, session rotation, invalid CSRF and Origin, durable logout and untouched unrelated sessions |
-| `binding` | Missing, wrong or repeated cookies and query fields fail without consuming valid flows, clearing newer cookies or ending other sessions; valid callbacks still work afterward |
+| `binding` | Look-alike cookies, and missing, wrong or repeated cookies and query fields, fail without consuming valid flows, clearing newer cookies or ending other sessions; valid callbacks still work afterward |
 | `replay_expiry` | Reused and expired flows cannot exchange again or create another session |
 | `race` | Concurrent callbacks on separate workers produce exactly one exchange, one UserInfo request and one session |
 | `denial` | Provider denial, application rejection, a rejected code and an invalid identity consume the flow, create no session and log out of ClaveÚnica |

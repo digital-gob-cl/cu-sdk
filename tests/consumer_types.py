@@ -3,7 +3,7 @@
 
 from typing import assert_type
 
-from claveunica import Callback, Client, ErrorCode, Identity, Login, validate_run
+from claveunica import Callback, Client, ErrorCode, Identity, Login, read_cookie, validate_run
 
 client = Client(
     client_id="synthetic-client",
@@ -17,7 +17,8 @@ login = assert_type(client.begin_login(), Login)
 assert_type(login.expires_at(), int)
 assert_type(login.server_record(), str)
 assert_type(validate_run("12345678-5"), str)
-callback = assert_type(client.bind_callback("", ""), Callback)
+callback = assert_type(client.bind_callback_from_cookies("", b""), Callback)
+assert_type(read_cookie(b"__Host-app=value", "__Host-app"), str | None)
 
 
 async def complete() -> Identity:

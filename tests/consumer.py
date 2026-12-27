@@ -5,7 +5,7 @@ import gc
 import json
 import sys
 
-from claveunica import Client, ErrorCode, SdkError, validate_run
+from claveunica import Client, ErrorCode, SdkError, read_cookie, validate_run
 
 clients = {}
 callbacks = {}
@@ -53,6 +53,8 @@ async def execute(data):
         serial += 1
         clients[serial] = value
         return {"client": serial, "testApi": hasattr(Client, "for_testing")}
+    if op == "cookie":
+        return {"value": read_cookie(data["header"].encode("latin-1"), "__Host-cu_state")}
     if op == "run":
         return {"run": validate_run(data["value"])}
     if op == "begin":
@@ -66,7 +68,9 @@ async def execute(data):
             "implicit": repr(login),
         }
     if op == "bind":
-        callback = client.bind_callback(data["query"], data["cookie"])
+        callback = client.bind_callback_from_cookies(
+            data["query"], data["cookie"].encode("latin-1")
+        )
         serial += 1
         callbacks[serial] = callback
         return {"callback": serial, "key": callback.storage_key(), "implicit": repr(callback)}

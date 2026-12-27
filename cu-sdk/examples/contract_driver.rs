@@ -1,6 +1,6 @@
 //! Public API consumer used by the cross-language installed-package contract harness.
 
-use cu_sdk::{Client, Config, Error, Run};
+use cu_sdk::{Client, Config, Error, Run, read_cookie};
 use serde_json::{Value, json};
 use std::{
     collections::HashMap,
@@ -33,6 +33,10 @@ async fn main() {
                     clients.insert(serial, client);
                     Ok(json!({"client": serial, "testApi": cfg!(cu_test)}))
                 }
+                "cookie" => {
+                    let header: Vec<u8> = text("header").chars().map(|c| u8::try_from(c).unwrap()).collect();
+                    Ok(json!({"value": read_cookie([header.as_slice()], "__Host-cu_state")}))
+                }
                 "run" => Ok(json!({"run": Run::parse(text("value"))?})),
                 operation => {
                     let client = clients.get(&input["client"].as_u64().unwrap()).unwrap();
@@ -42,7 +46,7 @@ async fn main() {
                             Ok(json!({"url": flow.authorization_url(), "cookie": flow.set_cookie(), "key": flow.storage_key(), "expiry": flow.expires_at(), "record": flow.server_record(), "implicit": format!("{flow:?}")}))
                         }
                         "bind" => {
-                            let callback = client.bind_callback(text("query"), text("cookie"))?;
+                            let callback = client.bind_callback_from_cookies(text("query"), [text("cookie").as_bytes()])?;
                             serial += 1;
                             let result = json!({"callback": serial, "key": callback.storage_key(), "implicit": format!("{callback:?}")});
                             callbacks.insert(serial, callback);

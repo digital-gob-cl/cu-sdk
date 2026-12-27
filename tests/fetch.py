@@ -129,6 +129,7 @@ def exercise(kind, language):
             ({}, ""),
             ({"cookie": "__Host-cu_state=" + state}, ""),
             ({"cookie": pending["headers"]["cookie"] + "; " + pending["headers"]["cookie"]}, ""),
+            ({"cookie": "a=1; \u00a0" + pending["headers"]["cookie"]}, ""),
             (pending["headers"], "&state=" + state),
             (pending["headers"], "&code=duplicate"),
         ):
@@ -168,7 +169,7 @@ def exercise(kind, language):
             assert db.execute("SELECT count(*) FROM audit WHERE tag = ?", (tag,)).fetchone()[0] == 1
             sensitive.update((session.split("=", 1)[1], csrf))
             rotation, _, _ = flow("PRIVATE_ROTATED")
-            rotation["headers"]["cookie"] += "; " + session
+            rotation["headers"]["cookie"] += "; acento=é; " + session
             consumers[0].call("log", mode="throw")
             response = request(**rotation)
             assert response["status"] == 303 and response["headers"]["location"] == "/"

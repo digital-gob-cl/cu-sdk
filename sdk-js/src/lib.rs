@@ -189,16 +189,16 @@ impl Client {
             .map_err(|value| error(env, value))
     }
 
-    /// Validate raw query and state cookie before accessing storage. Makes no network call.
+    /// Validate the raw query and Cookie header before accessing storage. Makes no network call.
     #[napi]
-    pub fn bind_callback(
+    pub fn bind_callback_from_cookies(
         &self,
         env: &Env,
         query: String,
-        state_cookie: String,
+        cookie_header: Option<String>,
     ) -> Result<Callback> {
         self.0
-            .bind_callback(&query, &state_cookie)
+            .bind_callback_from_cookies(&query, cookie_header.as_deref().map(str::as_bytes))
             .map(|callback| Callback(Mutex::new(Some(callback))))
             .map_err(|value| error(env, value))
     }
@@ -267,6 +267,12 @@ impl Client {
             .map(|client| Self(Arc::new(client)))
             .map_err(|value| error(env, value))
     }
+}
+
+/// Read a cookie from a raw Cookie header by its exact name. Null unless it appears once.
+#[napi]
+pub fn read_cookie(cookie_header: Option<String>, name: String) -> Option<String> {
+    cu_sdk::read_cookie(cookie_header.as_deref().map(str::as_bytes), &name).map(str::to_owned)
 }
 
 /// Validate and normalize a RUN; this does not authenticate the person.

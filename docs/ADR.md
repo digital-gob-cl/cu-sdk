@@ -23,7 +23,7 @@ One Cargo workspace and lockfile. Binding crates are build inputs, not crates co
 
 ## The SDK owns the protocol; the host owns durable state and sessions
 
-The staged API is `begin_login`, `bind_callback`, `complete_login` and `logout_url`/`logout_url_to`; the [package quickstarts](API.md) document it. There are no cross-language storage callbacks.
+The staged API is `begin_login`, `bind_callback_from_cookies`, `complete_login` and `logout_url`/`logout_url_to`; the [package quickstarts](API.md) document it. There are no cross-language storage callbacks.
 
 The host provides two durable operations:
 
@@ -36,6 +36,7 @@ A separate read and delete, a per-process mutex or a signed cookie alone does no
 
 - State and verifier: 32 bytes of OS randomness each, unpadded base64url. Persist only the state's SHA-256, with a 600-second expiry (`now >= expires_at` is expired).
 - Cookie `__Host-cu_state`: `Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`. One pending flow per integration; the newest login wins, and a stale tab never clears a newer cookie.
+- Rust parses the raw `Cookie` header. `read_cookie` trims only space and tab, matches the name byte for byte and refuses a repeated cookie. Browsers keep other whitespace as part of the name, so trimming it would defeat `__Host-`. Adapters and hosts never parse cookies.
 - Compare state in constant time before any lookup. Reject missing or duplicate parameters. An `error` response never reaches token exchange.
 - Always send S256 PKCE. Whether ClaveÚnica enforces it is unverified; see [release gates](#release-gates).
 - Keep queries, cookies and tokens out of logs. Login and callback responses send `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
@@ -80,6 +81,7 @@ All owned packages share one version. Names: `cu-common` and `cu-sdk` on crates.
 Exercise these through public APIs, installed packages and the complete hosts:
 
 - **State and PKCE:** independent 43-character states; only the hash is persisted; S256 matches an independent RFC 7636 vector.
+- **Cookie names:** every byte before the name except space and tab makes it another cookie, in every binding, adapter and host; unrelated cookies never affect the result.
 - **Binding, expiry and replay:** wrong or duplicate state rejects without consuming the legitimate flow; expiry is exact; racing workers cause at most one exchange and one session; a failed commit causes zero provider calls.
 - **Wire and transport:** exact methods, fields and encoding; redirects, error statuses, malformed or oversized bodies and timeouts yield no identity and forward no credentials.
 - **Identity:** `sub` differs from RUN; check digits, number formats and Unicode names.

@@ -208,7 +208,8 @@ def exercise(language):
         saved = db.execute("SELECT record FROM flows WHERE key = ?", (digest(state),)).fetchone()[0]
         assert state not in saved
         workers.sensitive.add(json.loads(saved)["verifier"])
-        for wrong in ("", "__Host-cu_state=wrong", cookie + "; " + cookie):
+        lookalike = "a=1; \u00a0"
+        for wrong in ("", "__Host-cu_state=wrong", cookie + "; " + cookie, lookalike + cookie):
             status, headers, _ = request(workers.ports[0], path, wrong)
             assert status == 403 and headers.get("Set-Cookie") is None
             workers.expect_log(headers, "cu.login.failed", "InvalidState")
@@ -227,6 +228,8 @@ def exercise(language):
             if value.startswith("__Host-cu_session=")
         )
         assert request(workers.ports[1], "/auth/session", session)[0] == 200
+        assert request(workers.ports[1], "/auth/session", "acento=é; " + session)[0] == 200
+        assert request(workers.ports[1], "/auth/session", lookalike + session)[0] == 401
         status, _, html = request(workers.ports[0], "/", session)
         assert status == 200 and "María José" in html
         csrf = re.search(r'name="csrf" value="([^"]+)"', html).group(1)

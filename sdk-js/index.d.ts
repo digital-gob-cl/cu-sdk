@@ -18,8 +18,8 @@ export declare class Client {
   constructor(options: ClientOptions)
   /** Generate a fresh state/PKCE flow. Persist it before sending its cookie and redirect. */
   beginLogin(): Login
-  /** Validate raw query and state cookie before accessing storage. Makes no network call. */
-  bindCallback(query: string, stateCookie: string): Callback
+  /** Validate the raw query and Cookie header before accessing storage. Makes no network call. */
+  bindCallbackFromCookies(query: string, cookieHeader?: string | undefined | null): Callback
   /** Call only after committed atomic flow consumption. Single-use; never retry a code exchange. */
   completeLogin(callback: Callback, serverRecord: string): Promise<Identity>
   /** Browser navigation URL. Invalidate the application's session before redirecting here. */
@@ -82,6 +82,9 @@ export interface Identity {
 
 /** Narrow an unknown caught value to the SDK's documented error shape. */
 export declare function isSdkError(value: unknown): value is SdkError
+
+/** Read a cookie from a raw Cookie header by its exact name. Null unless it appears once. */
+export declare function readCookie(cookieHeader: string | undefined | null, name: string): string | null
 
 /** An Error recognized by isSdkError. Configuration details never contain input values. */
 export interface SdkError {

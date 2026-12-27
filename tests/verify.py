@@ -267,7 +267,7 @@ def bound(consumer, provider, client, mode="ok"):
         "bind",
         client=client,
         query=urllib.parse.urlencode(dict(state=state, code=code)),
-        cookie=state,
+        cookie="__Host-cu_state=" + state,
     )
     assert callback["key"] == login["key"]
     assert state not in callback["implicit"] and code not in callback["implicit"]
@@ -412,6 +412,24 @@ def check(consumer, provider=None):
         assert consumer.call("run", value=value) == {"run": expected}
     for value in ("12345678-4", "01234567-4", "0-0", "-0", "123-5", "123456789-6"):
         assert consumer.call("run", value=value)["error"] == "InvalidIdentity"
+    # Headers are Latin-1 text, as HTTP servers deliver them.
+    cookie = "__Host-cu_state=VALUE"
+    for prefix in (*map(chr, range(256)), "\xc2\xa0", "\xc2\x85", "\xe2\x80\x83", "\xef\xbb\xbf"):
+        assert consumer.call("cookie", header="a=1; " + prefix + cookie) == {
+            "value": "VALUE" if prefix in (" ", "\t", ";") else None
+        }, (consumer.language, prefix)
+    for header, value in (
+        ("", None),
+        (cookie + " \t; b=2", "VALUE"),
+        ("acento=\xe9; " + cookie, "VALUE"),
+        ("__Host-cu_state=", ""),
+        (cookie + "; " + cookie, None),
+        (cookie + "\xe9", None),
+        ("__Host-cu_state =VALUE", None),
+        ("__host-cu_state=VALUE", None),
+        ("__Host-cu_state_2=VALUE", None),
+    ):
+        assert consumer.call("cookie", header=header) == {"value": value}, header
     first, state = begin(consumer, client)
     second, other = begin(consumer, client)
     assert state != other and first["key"] != second["key"]
@@ -429,13 +447,16 @@ def check(consumer, provider=None):
         ("x" * 8193, state, "InvalidCallback"),
     ):
         assert (
-            consumer.call("bind", client=client, query=query, cookie=cookie).get("error") == error
+            consumer.call(
+                "bind", client=client, query=query, cookie="__Host-cu_state=" + cookie
+            ).get("error")
+            == error
         )
     denied = consumer.call(
         "bind",
         client=client,
         query=f"state={state}&code=never-exchange&error=access_denied",
-        cookie=state,
+        cookie="__Host-cu_state=" + state,
     )
     result = consumer.call(
         "complete", client=client, callback=denied["callback"], record=first["record"]
@@ -474,7 +495,10 @@ def check(consumer, provider=None):
         login, state = begin(consumer, client)
         code = provider.register(login["url"])
         callback = consumer.call(
-            "bind", client=later, query=f"state={state}&code={code}", cookie=state
+            "bind",
+            client=later,
+            query=f"state={state}&code={code}",
+            cookie="__Host-cu_state=" + state,
         )["callback"]
         result = consumer.call("complete", client=later, callback=callback, record=login["record"])
         assert (

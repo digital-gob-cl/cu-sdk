@@ -80,7 +80,7 @@ Redirige solo después de guardar el flujo.
 En la dirección de retorno, valida la solicitud, consume el flujo y obtén la identidad:
 
 ```rust
-let callback = client.bind_callback(raw_query, state_cookie)?;
+let callback = client.bind_callback_from_cookies(raw_query, cookie_headers)?;
 let mut tx = db.begin().await?;
 let record: Option<String> = sqlx::query_scalar(
     "DELETE FROM flows WHERE key = ? AND expires_at > ? RETURNING record",
@@ -94,7 +94,8 @@ let record = record.ok_or(LoginError::ExpiredOrUsed)?; // vencido o ya usado
 let identity = client.complete_login(callback, &record).await?;
 ```
 
-- Pasa la consulta original, sin `?`, y el valor de la cookie del flujo.
+- Pasa la consulta original, sin `?`, y los encabezados `Cookie` sin procesar. Lee la cookie de tu
+  sesión con `read_cookie`.
 - Confirma el borrado **antes** de llamar a `complete_login`. Así cada flujo se usa una sola vez,
   aunque tengas varios procesos.
 - `identity.run` es el RUN validado. Decide si esa persona tiene acceso a tu servicio.
@@ -120,7 +121,8 @@ backend no logra ese efecto.
 | --- | --- | --- |
 | `Client::new(config, secret)` | `Client(client_id=…, client_secret=…, redirect_uri=…, post_logout_uri=…)` | `new Client({ clientId, clientSecret, redirectUri, postLogoutUri })` |
 | `begin_login()` | `begin_login()` | `beginLogin()` |
-| `bind_callback(query, cookie)` | `bind_callback(query, cookie)` | `bindCallback(query, cookie)` |
+| `bind_callback_from_cookies(query, headers)` | `bind_callback_from_cookies(query, header)` | `bindCallbackFromCookies(query, header)` |
+| `read_cookie(headers, name)` | `read_cookie(header, name)` | `readCookie(header, name)` |
 | `complete_login(callback, &record).await` | `await complete_login(callback, record)` | `await completeLogin(callback, record)` |
 | `logout_url()` | `logout_url()` | `logoutUrl()` |
 

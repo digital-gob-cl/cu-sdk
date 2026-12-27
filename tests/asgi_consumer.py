@@ -151,6 +151,8 @@ async def exercise(database, provider):
     for raw, cookies in (
         (query + b"&state=" + state.encode(), [(b"cookie", state_cookie)]),
         (query, [(b"cookie", state_cookie), (b"cookie", state_cookie)]),
+        (query, [(b"cookie", b"a=1; \xa0" + state_cookie)]),
+        (query, [(b"cookie", b"a=1; \x85" + state_cookie)]),
         (query, []),
     ):
         refused = await call(auth.callback, query=raw, headers=cookies)
@@ -194,7 +196,11 @@ async def exercise(database, provider):
         result = await call(
             auth.callback,
             query=query,
-            headers=[(b"cookie", state_cookie), (b"x-workspace", b"FORGED_CONTEXT")],
+            headers=[
+                (b"cookie", b"acento=\xc3\xa9"),
+                (b"cookie", state_cookie),
+                (b"x-workspace", b"FORGED_CONTEXT"),
+            ],
         )
         assert result["status"] == 303 and dict(result["headers"])[b"location"] == b"/"
         assert len([v for k, v in result["headers"] if k == b"set-cookie"]) == 3

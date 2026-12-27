@@ -60,7 +60,7 @@ Choose the destination in your server code, never from request parameters. An un
 
 ## Finish a login
 
-1. Call `client.bind_callback(raw_query, state_cookie)` before you touch storage. Pass the original query without `?`, with any repeated parameters.
+1. Call `client.bind_callback_from_cookies(raw_query, cookie_header)` before you touch storage. Pass the original query without `?`, with any repeated parameters, and the [raw `Cookie` header](#read-cookies) as bytes.
 2. Delete the unexpired record at `callback.storage_key()` in one atomic operation, and **commit** the deletion. If the record is missing or the commit is uncertain, stop.
 3. Call `await client.complete_login(callback, server_record)`. It returns `run`, `nombres` and `apellidos`, never provider tokens.
 4. Authorize the RUN with your own rules and create a new session.
@@ -72,13 +72,20 @@ To log out, commit the session invalidation, then redirect the browser to `clien
 
 See the [complete Python host with SQLite](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/python/host.py) for failure, denial, expiry and CSRF handling.
 
+### Read cookies
+
+Read your session cookie with `read_cookie(cookie_header, "__Host-session")`. Take the raw header, not your framework's parsed cookies:
+
+- **Starlette, FastAPI and other ASGI applications:** `b"; ".join(v for k, v in scope["headers"] if k == b"cookie")`
+- **Django and Flask:** `request.headers.get("Cookie", "").encode("latin-1")`
+
 ## Handle errors
 
 ```python
 from claveunica import ErrorCode, SdkError
 
 try:
-    client.bind_callback("", "")
+    client.bind_callback_from_cookies("", b"")
 except SdkError.Refused as error:
     if error.code == ErrorCode.INVALID_STATE:
         pass  # Reject this callback without consuming a flow or forcing logout.

@@ -2,6 +2,7 @@ import {
   Client,
   ErrorCode,
   isSdkError,
+  readCookie,
   type Identity,
   type ClientOptions,
   type SdkError,
@@ -32,7 +33,12 @@ new Client({
 });
 const login = client.beginLogin();
 const stored: string = login.serverRecord();
-const bound = client.bindCallback("state=untrusted&code=untrusted", "cookie");
+const bound = client.bindCallbackFromCookies(
+  "state=untrusted&code=untrusted",
+  new Headers().get("cookie"),
+);
+const session: string | null = readCookie("__Host-app=value", "__Host-app");
+void session;
 const identity: Promise<Identity> = client.completeLogin(bound, stored);
 void identity.then((person) => person.run);
 

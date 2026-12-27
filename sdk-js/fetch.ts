@@ -109,7 +109,6 @@ export function createFetchHandlers<Context>(
     );
   }
   const clearCookie = client.clearCookie();
-  const cookieName = clearCookie.slice(0, clearCookie.indexOf("="));
   const logoutUrl = client.logoutUrl();
   let inFlight = 0;
 
@@ -189,13 +188,9 @@ export function createFetchHandlers<Context>(
 
       let callback;
       try {
-        const cookies = (request.headers.get("cookie") ?? "")
-          .split(";")
-          .map((value) => value.trim())
-          .filter((value) => value.startsWith(cookieName + "="));
-        callback = client.bindCallback(
+        callback = client.bindCallbackFromCookies(
           new URL(request.url).search.slice(1),
-          cookies.length === 1 ? cookies[0].slice(cookieName.length + 1) : "",
+          request.headers.get("cookie"),
         );
       } catch (error) {
         code = isSdkError(error) ? error.code : "RequestRejected";

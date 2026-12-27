@@ -83,6 +83,10 @@ async fn binding_capacity_and_cancel_preserve_the_pending_flow() {
     let callback = || {
         Request::builder()
             .uri(&uri)
+            .header(
+                header::COOKIE,
+                HeaderValue::from_bytes(b"other=\xff").unwrap(),
+            )
             .header(header::COOKIE, &cookie)
             .body(Body::empty())
             .unwrap()
@@ -91,12 +95,16 @@ async fn binding_capacity_and_cancel_preserve_the_pending_flow() {
     assert_eq!(login.headers()["x-request-id"], event.request_id);
     assert!(!format!("{event:?}").contains(state));
 
-    for extra in [
-        HeaderValue::from_str(&cookie).unwrap(),
-        HeaderValue::from_bytes(b"invalid=\xff").unwrap(),
+    for cookies in [
+        [cookie.as_bytes(), b"; ", cookie.as_bytes()].concat(),
+        [b"\xa0", cookie.as_bytes()].concat(),
+        [b"\x85", cookie.as_bytes()].concat(),
+        [b"\xc2\xa0", cookie.as_bytes()].concat(),
     ] {
         let mut request = callback();
-        request.headers_mut().append(header::COOKIE, extra);
+        request
+            .headers_mut()
+            .insert(header::COOKIE, HeaderValue::from_bytes(&cookies).unwrap());
         let response =
             tokio::time::timeout(std::time::Duration::from_secs(2), auth.callback(request))
                 .await

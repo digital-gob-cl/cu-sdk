@@ -85,17 +85,14 @@ pub struct Handlers<H> {
     client: Arc<Client>,
     host: Arc<H>,
     limit: Semaphore,
-    cookie_name: String,
 }
 
 impl<H: Host> Handlers<H> {
     pub fn new(client: Arc<Client>, host: Arc<H>, max_concurrent_callbacks: NonZeroUsize) -> Self {
-        let cookie_name = client.clear_cookie().split_once('=').unwrap().0.to_owned();
         Self {
             client,
             host,
             limit: Semaphore::new(max_concurrent_callbacks.get()),
-            cookie_name,
         }
     }
 
@@ -194,24 +191,10 @@ impl<H: Host> Handlers<H> {
                 LogoutResult::PayloadTooLarge => response(StatusCode::PAYLOAD_TOO_LARGE, &[], None),
             };
         }
-        let Ok(headers) = request
-            .headers()
-            .get_all(header::COOKIE)
-            .iter()
-            .map(HeaderValue::to_str)
-            .collect::<Result<Vec<_>, _>>()
-        else {
-            *code = Some("InvalidState");
-            return response(StatusCode::FORBIDDEN, &[], None);
-        };
-        let cookies: Vec<_> = headers
-            .into_iter()
-            .flat_map(|v| v.split(';'))
-            .filter_map(|v| v.trim().strip_prefix(&format!("{}=", self.cookie_name)))
-            .collect();
-        let callback = match self.client.bind_callback(
+        let cookies = request.headers().get_all(header::COOKIE);
+        let callback = match self.client.bind_callback_from_cookies(
             request.uri().query().unwrap_or_default(),
-            if cookies.len() == 1 { cookies[0] } else { "" },
+            cookies.iter().map(HeaderValue::as_bytes),
         ) {
             Ok(callback) => callback,
             Err(error) => {

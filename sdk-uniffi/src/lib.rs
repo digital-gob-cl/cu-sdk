@@ -153,14 +153,16 @@ impl Client {
         Ok(Arc::new(Login(self.0.begin_login()?)))
     }
 
-    /// Validate raw query and state cookie before accessing storage; no network call.
-    pub fn bind_callback(
+    /// Validate the raw query and Cookie header before accessing storage. Makes no network call.
+    /// Join repeated headers with b"; ".
+    pub fn bind_callback_from_cookies(
         &self,
         query: String,
-        state_cookie: String,
+        cookie_header: Vec<u8>,
     ) -> Result<Arc<Callback>, SdkError> {
         Ok(Arc::new(Callback(Mutex::new(Some(
-            self.0.bind_callback(&query, &state_cookie)?,
+            self.0
+                .bind_callback_from_cookies(&query, [cookie_header.as_slice()])?,
         )))))
     }
 
@@ -213,6 +215,12 @@ impl Client {
             config, secret, origin, time,
         )?)))
     }
+}
+
+/// Read a cookie from a raw Cookie header by its exact name. None unless it appears once.
+#[uniffi::export]
+pub fn read_cookie(cookie_header: Vec<u8>, name: String) -> Option<String> {
+    cu_sdk::read_cookie([cookie_header.as_slice()], &name).map(str::to_owned)
 }
 
 #[uniffi::export]
