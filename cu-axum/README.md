@@ -25,6 +25,8 @@ See the [complete Axum and SQLite host](https://github.com/digital-gob-cl/cu-sdk
 - **`on_authenticated(identity, request, context)`** authorizes the person and commits your session and audit transaction. It returns `LoginResult::Session(cookies)`, `IdentityOnly` or `Denied`. The last two log the person out of ClaveÚnica.
 - **`on_logout(request)`** checks the exact origin and your CSRF token, then commits the invalidation. It returns `LoggedOut(cookies)`, `Forbidden` or `PayloadTooLarge`.
 
+The context comes from the browser that **started** the login. Check the session in `request` before you change an existing account, and never read the context from the login URL. Read your session cookie with `cu_sdk::read_cookie`.
+
 ### Behavior
 
 - Cookies are complete Set-Cookie values, each in its own header.

@@ -57,6 +57,8 @@ pub trait Host: Send + Sync + 'static {
         now: u64,
     ) -> impl Future<Output = Result<Option<StoredFlow<Self::Context>>, HostError>> + Send;
     /// Authorize, rotate/create the session and commit any business audit first.
+    /// The context comes from the browser that started the login. Check this request's session
+    /// before changing an existing account.
     fn on_authenticated(
         &self,
         identity: Identity,

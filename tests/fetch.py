@@ -38,7 +38,7 @@ def exercise(kind, language):
         return consumers[worker].call("request", handler=handler, path=path, **kwargs)
 
     def flow(tag="accepted", mode="ok"):
-        response = request(path="/identity/start?tag=" + tag)
+        response = request(headers={"x-workspace": tag})
         assert response["status"] == 303 and len(response["cookies"]) == 1
         event(response, "cu.login.started")
         cookie = response["cookies"][0].split(";", 1)[0]

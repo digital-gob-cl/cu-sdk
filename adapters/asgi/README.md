@@ -30,6 +30,8 @@ See the [complete ASGI and SQLite host](https://github.com/digital-gob-cl/cu-sdk
 - **`on_authenticated(identity, request, context)`** authorizes the person and commits your session and audit transaction. It returns `LoginResult("session", cookies)`, `"denied"` or `"identity-only"`. The last two log the person out of ClaveÚnica.
 - **`on_logout(request)`** checks the exact origin and your CSRF token, then commits the invalidation. It returns `LogoutResult("logged-out", clearing_cookies)`, or `LogoutResult("rejected", status=403)` (413 for oversized input).
 
+The context comes from the browser that **started** the login. Check the session in `request` before you change an existing account, and never read the context from the login URL. Read your session cookie with `request.cookie(name)`.
+
 Keep flows out of your logs. A read followed by a delete is not atomic, so use a single statement or transaction.
 
 ### Behavior

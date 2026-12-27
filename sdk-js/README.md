@@ -128,6 +128,8 @@ The handlers accept GET for login and callback, and POST for logout. They run on
 | `onLogout(request)` | Checks the exact origin and your CSRF token, then commits the invalidation. Returns `{ kind: "logged-out", cookies: [...] }` or `{ kind: "rejected", status: 403 }` (413 for oversized input). Throws when the commit fails or is uncertain. |
 | `maxConcurrentCallbacks` | Sets how many callbacks one instance handles at once. Extra callbacks get 503 and keep their flow. Set global rate limits, quotas and cleanup separately. |
 
+The context comes from the browser that **started** the login. Check the session in `request` before you change an existing account, and never read the context from the login URL.
+
 ### Responses
 
 - A missing, mismatched or repeated flow cookie, or a malformed callback, returns 403 and leaves other flows untouched.

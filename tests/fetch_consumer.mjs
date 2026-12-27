@@ -90,8 +90,8 @@ async function run(input) {
         insert(flow, request) {
           return transaction(() => {
             if (new URL(request.url).searchParams.has("full")) return false;
-            const context =
-              new URL(request.url).searchParams.get("tag") ?? "accepted";
+            // Not from the URL: any site can link to a login with a chosen query.
+            const context = request.headers.get("x-workspace") ?? "accepted";
             db.prepare("INSERT INTO pending VALUES (?, ?, ?, ?)").run(
               flow.key,
               flow.record,
