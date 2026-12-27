@@ -1,6 +1,6 @@
 # ADR 001: ClaveÚnica SDK in Rust with language bindings
 
-**Status:** Accepted. **Date:** 2026-11-18, revised 2026-11-30.
+**Status:** Accepted. **Date:** 2026-11-18, revised 2026-12-27.
 
 Implement server-side ClaveÚnica authentication once in Rust. Expose it as the `cu-sdk` crate, to Python through UniFFI and to Bun/Node.js through NAPI-RS, with Bun as the primary JavaScript runtime and Node.js as a required compatibility target. Ship framework-independent HTML/CSS and optional browser JavaScript that call the application's backend. The browser never receives the client secret, PKCE verifier or provider tokens.
 
@@ -71,7 +71,7 @@ Never use fetch, iframes or popups for provider logout.
 
 ## Bindings and distribution
 
-Python uses UniFFI with maturin; Bun and Node use one NAPI-RS package with per-platform prebuilds. Installing never requires Rust or compiles code. Bun failures block release; NAPI-RS treats Bun as best effort, so this project tests it itself. Async APIs only. The required targets are Linux glibc and Alpine/musl on x64 and ARM64, macOS x64 and ARM64, and Windows x64, as defined in [CI](../.github/workflows/ci.yml).
+Python uses UniFFI 0.33 or later with maturin. Earlier versions stall the event loop on long arguments. Bun and Node use one NAPI-RS package with per-platform prebuilds. Installing never requires Rust or compiles code. Bun failures block release; NAPI-RS treats Bun as best effort, so this project tests it itself. Async APIs only. The required targets are Linux glibc and Alpine/musl on x64 and ARM64, macOS x64 and ARM64, and Windows x64, as defined in [CI](../.github/workflows/ci.yml).
 
 All owned packages share one version. Names: `cu-common` and `cu-sdk` on crates.io, `claveunica-sdk` on PyPI, and `claveunica-server` and `claveunica-web` on npm. **License: Apache-2.0**, replacing MIT on 2026-11-30. It grants no right to the ClaveÚnica name or logo; see the [README](../README.md#licencia-y-marca).
 

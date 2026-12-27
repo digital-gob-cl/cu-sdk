@@ -93,7 +93,7 @@ Branch on codes, not messages. Exceptions never include the provider's response.
 
 ## Type checking
 
-The wheel includes `py.typed` and annotations for clients, methods, records and enums. UniFFI 0.30 creates exception variants at runtime, so type checkers see only part of their inheritance and attributes. The test suite checks their runtime behavior.
+The wheel includes `py.typed` and annotations for clients, methods, records and enums. UniFFI 0.33 creates exception variants at runtime, so type checkers see only part of their inheritance and attributes. The test suite checks their runtime behavior.
 
 ## Environments
 
