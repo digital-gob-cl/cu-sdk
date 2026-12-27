@@ -17,3 +17,4 @@ Incluye en tu reporte:
 Agradecemos a quienes reportaron vulnerabilidades de forma responsable:
 
 - 7TYPX Research
+- Sebastián Cifuentes ([@SICG1](https://github.com/SICG1))
