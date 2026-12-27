@@ -113,7 +113,7 @@ export function authRoutes<Context>(options: FetchOptions<Context>) {
 }
 ```
 
-Pass the returned function to `Bun.serve({ fetch })`, or use the Node.js HTTP bridge from the example host. A bridge must keep **every** `response.headers.getSetCookie()` value as its own header and route on the same path your proxy sees. Mount `callback` at your exact registered address.
+Pass the returned function to `Bun.serve({ fetch })`, or use the Node.js HTTP bridge from the example host. A bridge must keep **every** `response.headers.getSetCookie()` value as its own header, route on the same path your proxy sees, and close connections whose body it did not read. Mount `callback` at your exact registered address.
 
 The handlers accept GET for login and callback, and POST for logout. They run on Bun and Node.js 22 or later, not on edge runtimes or in the browser.
 

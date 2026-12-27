@@ -266,6 +266,15 @@ def exercise(language):
         for path in ("//x/auth/login", "/auth\\login", "/x\\..\\auth/login"):
             if language != "bun" or path.startswith("//"):
                 assert request(workers.ports[0], path)[0] == 404, (language, path)
+        # Node pauses the connection of an unread upload; the next request on it must not wait.
+        if language == "node":
+            connection = http.client.HTTPConnection("127.0.0.1", workers.ports[0], timeout=3)
+            for method, body, expected in (("POST", b"a" * 400_000, 404), ("GET", None, 200)):
+                connection.request(method, "/example.css", body=body)
+                response = connection.getresponse()
+                response.read()
+                assert response.status == expected, (method, response.status)
+            connection.close()
         for mode in ("denial", "expired", "invalid-grant", "wrong-dv", "commit-failure"):
             cookie, path, code, state = flow(workers, provider, mode)
             if mode == "denial":

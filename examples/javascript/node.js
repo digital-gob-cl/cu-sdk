@@ -20,6 +20,8 @@ export function serve(handle, port) {
       const response = await handle(request);
       outgoing.writeHead(response.status, {
         ...Object.fromEntries(response.headers),
+        // An unread body pauses the socket; close it instead of leaving it stuck.
+        ...(incoming.complete ? {} : { connection: "close" }),
         "set-cookie": response.headers.getSetCookie(),
       });
       outgoing.end(Buffer.from(await response.arrayBuffer()));
