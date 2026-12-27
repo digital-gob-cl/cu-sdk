@@ -32,11 +32,11 @@ The context comes from the browser that **started** the login. Check the session
 - Cookies are complete Set-Cookie values, each in its own header.
 - A new session redirects to `/`. Logout uses the client's first logout destination.
 - A `HostError` returns 503, without cookies or redirects.
-- Extra callbacks beyond the limit get 503 right away, with no waiting queue.
+- Callbacks beyond the limit get 503 right away.
 - The handlers never retry, create sessions or install a logger.
 
 Your application owns global limits, cleanup and cancellation of its own transactions.
 
 ### Logging
 
-Each response carries a safe `AuthEvent` in its extensions. Log it with your own environment and level rules, instead of the request or its headers. The event never includes errors, identities, context, tokens or flow records.
+Each response carries an `AuthEvent` in its extensions. Log it instead of the request or its headers. The event never includes errors, identities, context, tokens or flow records.

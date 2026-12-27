@@ -150,7 +150,7 @@ and fix labels, never your values. It does not verify your credentials, register
 database or proxy.
 
 Serve HTTPS from a trusted proxy, and keep callback addresses, cookies and bodies out of its logs.
-The host writes safe JSON logs to stderr. Choose the level with `LOG_LEVEL`: `debug`, `info`,
+The host writes JSON logs to stderr. Choose the level with `LOG_LEVEL`: `debug`, `info`,
 `warn`, `error` or `off`.
 
 ## Test without credentials

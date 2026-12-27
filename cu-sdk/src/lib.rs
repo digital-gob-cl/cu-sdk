@@ -1,4 +1,4 @@
-//! Backend-only ClaveÚnica. The host must durably consume each stored flow before completion.
+//! Server-side ClaveÚnica login. Delete each stored flow and commit before completing it.
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 pub use cu_common::{Error, Identity, Run};
@@ -16,26 +16,26 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 pub const PROVIDER: &str = "https://accounts.claveunica.gob.cl";
 pub const FLOW_LIFETIME_SECONDS: u64 = 600;
-/// Maximum duration of each token or UserInfo request, including its response body.
+/// Time limit for each token or UserInfo request.
 pub const PROVIDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
-/// Maximum duration of the provider exchange in [`Client::complete_login`].
+/// Time limit for all requests in [`Client::complete_login`].
 pub const LOGIN_COMPLETION_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_RESPONSE: usize = 64 * 1024;
 
-/// Immutable integration settings, validated by [`Client::new`]. No environment is read.
+/// Integration settings, validated by [`Client::new`].
 #[derive(Clone, Debug)]
 pub struct Config {
     pub client_id: String,
     /// Exact registered HTTPS callback, without userinfo, query or fragment.
     pub redirect_uri: String,
-    /// One to eight exact HTTPS landing URLs on the callback's origin; first is the default.
+    /// One to eight exact HTTPS logout URLs on the callback's origin. The first is the default.
     pub post_logout_uris: Vec<String>,
-    /// Distinguish integrations on one origin; must retain the `__Host-` prefix.
+    /// Unique for each integration on one origin. Must keep the `__Host-` prefix.
     pub cookie_name: String,
 }
 
 impl Config {
-    /// Use `__Host-cu_state` unless the host selects a different per-integration name.
+    /// The cookie name defaults to `__Host-cu_state`.
     pub fn new(client_id: String, redirect_uri: String, post_logout_uri: String) -> Self {
         Self {
             client_id,
@@ -46,7 +46,7 @@ impl Config {
     }
 }
 
-/// Owns pooled HTTP connections. Construct after forking, then reuse.
+/// Holds pooled HTTP connections. Create it after forking, then reuse it.
 pub struct Client {
     config: Config,
     secret: SecretString,
@@ -58,7 +58,7 @@ pub struct Client {
     test_now: Option<u64>,
 }
 
-/// Contains secrets. Only pass the explicit server record to a protected, durable store.
+/// A started login. Contains secrets.
 pub struct Login {
     authorization_url: String,
     set_cookie: String,
@@ -68,29 +68,29 @@ pub struct Login {
 }
 
 impl Login {
-    /// Navigate here only after committing the server record to durable storage.
+    /// Redirect here only after committing the server record.
     pub fn authorization_url(&self) -> &str {
         &self.authorization_url
     }
-    /// Complete `Set-Cookie` value for the host response; never expose it in JSON or logs.
+    /// Complete `Set-Cookie` value. Keep it out of JSON and logs.
     pub fn set_cookie(&self) -> &str {
         &self.set_cookie
     }
-    /// SHA-256 state lookup key for the pending-flow store.
+    /// Key for the stored flow.
     pub fn storage_key(&self) -> &str {
         &self.storage_key
     }
-    /// Expiry in Unix seconds; the record is invalid at or after this instant.
+    /// Expiry in Unix seconds. The record is invalid from this time on.
     pub fn expires_at(&self) -> u64 {
         self.expires_at
     }
-    /// Sensitive server-only record, including the verifier. Encoding is not encryption.
+    /// Secret record with the PKCE verifier, not encrypted. Keep it in protected server storage.
     pub fn server_record(&self) -> &str {
         self.record.expose_secret()
     }
 }
 
-/// Browser-bound, single-use input. It is not evidence that the host consumed storage.
+/// A validated callback, usable once. Delete the stored flow before completing it.
 pub struct Callback {
     state: SecretString,
     code: Option<SecretString>,
@@ -100,7 +100,7 @@ pub struct Callback {
 }
 
 impl Callback {
-    /// Atomically take the unexpired record at this key and commit before completion.
+    /// Atomically delete the unexpired record at this key and commit before completing the login.
     pub fn storage_key(&self) -> &str {
         &self.key
     }
@@ -462,7 +462,7 @@ impl Client {
         })
     }
 
-    /// Call ONLY after the host has committed an atomic take of this callback's storage key.
+    /// Call only after atomically deleting the stored flow and committing.
     pub async fn complete_login(
         &self,
         callback: Callback,
@@ -572,14 +572,13 @@ impl Client {
         Ok((status, body))
     }
 
-    /// Browser logout to the first configured destination. Invalidate local sessions first.
+    /// Logout URL for the browser, with the first destination. End the local session first.
     pub fn logout_url(&self) -> String {
         self.logout_url_to(&self.config.post_logout_uris[0])
             .expect("validated default logout destination")
     }
 
-    /// Select an exact configured destination from host policy, never browser input.
-    /// Refuses unlisted values without returning the rejected URL in the error.
+    /// Logout URL with another configured destination. Never pass browser input.
     pub fn logout_url_to(&self, destination: &str) -> Result<String, Error> {
         if !self
             .config

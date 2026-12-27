@@ -73,8 +73,6 @@ tx.commit().await?;
 // Responde 303 a login.authorization_url() con Set-Cookie: login.set_cookie()
 ```
 
-Redirige solo después de guardar el flujo.
-
 ## 5. Recibe el retorno de ClaveÚnica
 
 En la dirección de retorno, valida la solicitud, consume el flujo y obtén la identidad:

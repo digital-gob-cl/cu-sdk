@@ -1,4 +1,4 @@
-/** Read the host's session; authentication and secrets stay on the server. */
+/** Read your backend's session. */
 export async function getSession({ signal } = {}) {
   const response = await fetch("/auth/session", {
     credentials: "same-origin",

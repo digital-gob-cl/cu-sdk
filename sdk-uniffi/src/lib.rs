@@ -5,7 +5,7 @@ use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
 
-/// Stable categories for branching; use the exception's code_name when serializing logs.
+/// Error codes. Use the exception's code_name in logs.
 #[derive(Debug, uniffi::Enum)]
 pub enum ErrorCode {
     InvalidConfiguration,
@@ -23,7 +23,7 @@ pub enum ErrorCode {
     InvalidIdentity,
 }
 
-/// Catch SdkError.Refused and inspect code. Field/reason contain no rejected input values.
+/// Catch SdkError.Refused and check its code. It never contains the rejected value.
 #[derive(Debug, thiserror::Error, uniffi::Error)]
 pub enum SdkError {
     #[error("{code_name}")]
@@ -62,7 +62,7 @@ impl From<cu_sdk::Error> for SdkError {
     }
 }
 
-/// Personal data from authenticated backend UserInfo. Do not log it.
+/// Personal data from ClaveÚnica. Do not log it.
 #[derive(uniffi::Record)]
 pub struct Identity {
     pub run: String,
@@ -70,7 +70,7 @@ pub struct Identity {
     pub apellidos: Vec<String>,
 }
 
-/// Reuse after construction; construct after worker processes fork. No session management.
+/// Create one client after worker processes fork, then reuse it.
 #[derive(uniffi::Object)]
 pub struct Client(cu_sdk::Client);
 
@@ -79,23 +79,23 @@ pub struct Login(cu_sdk::Login);
 
 #[uniffi::export]
 impl Login {
-    /// Navigate here only after committing server_record to storage.
+    /// Redirect here only after committing server_record.
     pub fn authorization_url(&self) -> String {
         self.0.authorization_url().into()
     }
-    /// Complete Set-Cookie header value; never put it in JSON or logs.
+    /// Complete Set-Cookie value. Keep it out of JSON and logs.
     pub fn set_cookie(&self) -> String {
         self.0.set_cookie().into()
     }
-    /// SHA-256 state lookup key for the host's pending-flow store.
+    /// Key for the stored flow.
     pub fn storage_key(&self) -> String {
         self.0.storage_key().into()
     }
-    /// Expiry in Unix seconds, not milliseconds.
+    /// Expiry in Unix seconds.
     pub fn expires_at(&self) -> u64 {
         self.0.expires_at()
     }
-    /// Sensitive server-only record. Persist with expiry; never expose it to the browser.
+    /// Secret record. Store it on the server with its expiry.
     pub fn server_record(&self) -> String {
         self.0.server_record().into()
     }
@@ -128,7 +128,7 @@ impl Callback {
 
 #[uniffi::export(async_runtime = "tokio")]
 impl Client {
-    /// Supply exact registered HTTPS destinations and host-loaded credentials.
+    /// Use the exact HTTPS addresses registered with ClaveÚnica.
     #[uniffi::constructor(default(cookie_name = None, additional_post_logout_uris = None))]
     pub fn new(
         client_id: String,
@@ -148,7 +148,7 @@ impl Client {
         Ok(Arc::new(Self(cu_sdk::Client::new(config, client_secret)?)))
     }
 
-    /// Generate state/PKCE. Commit the record before sending its cookie and redirect.
+    /// Start a login. Commit the record before sending its cookie and redirect.
     pub fn begin_login(&self) -> Result<Arc<Login>, SdkError> {
         Ok(Arc::new(Login(self.0.begin_login()?)))
     }
@@ -166,7 +166,7 @@ impl Client {
         )))))
     }
 
-    /// Call only after committed atomic flow consumption. Single-use; never retry an exchange.
+    /// Call only after atomically deleting the stored flow and committing. Never retry it.
     pub async fn complete_login(
         &self,
         callback: Arc<Callback>,
@@ -181,11 +181,11 @@ impl Client {
         })
     }
 
-    /// Browser navigation URL; invalidate the application's session before redirecting here.
+    /// Logout URL for the browser. End the application's session first.
     pub fn logout_url(&self) -> String {
         self.0.logout_url()
     }
-    /// Exact allowlisted destination selected by host policy, never a browser-supplied URL.
+    /// Logout URL with another configured destination. Never pass browser input.
     pub fn logout_url_to(&self, destination: String) -> Result<String, SdkError> {
         Ok(self.0.logout_url_to(&destination)?)
     }
@@ -224,7 +224,7 @@ pub fn read_cookie(cookie_header: Vec<u8>, name: String) -> Option<String> {
 }
 
 #[uniffi::export]
-/// Validate and normalize a RUN; this does not authenticate the person.
+/// Validate and normalize a RUN. This does not authenticate the person.
 pub fn validate_run(value: String) -> Result<String, SdkError> {
     Ok(cu_sdk::Run::parse(&value)?.into())
 }

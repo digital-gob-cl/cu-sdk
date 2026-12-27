@@ -22,7 +22,7 @@ To log out, use a POST form protected against CSRF. Your backend then redirects 
 
 `getSession()` is an optional helper that reads your backend's session on the same origin. It returns your application's identity and session, never provider tokens. Show names with `textContent`, not `innerHTML`.
 
-The button follows the [official button guide](https://wikiguias.digital.gob.cl/Manuales/Bot%C3%B3nCU). That includes its colors, 24 px icon, Roboto bold, 48 px minimum height and focus ring. It includes the `rounded-middle`, `rounded-full`, `btn-color-highContrast` and `btn-fw` variants. Use it only to log in with ClaveÚnica.
+The button follows the [official button guide](https://wikiguias.digital.gob.cl/Manuales/Bot%C3%B3nCU). Its variants are `rounded-middle`, `rounded-full`, `btn-color-highContrast` and `btn-fw`. Use it only to log in with ClaveÚnica.
 
 See the [complete backend examples](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md).
 

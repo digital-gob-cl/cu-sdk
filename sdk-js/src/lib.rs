@@ -10,7 +10,7 @@ use zeroize::Zeroizing;
 
 type Result<T> = napi::Result<T>;
 
-/// Stable error categories. Never branch on human-readable messages.
+/// Error codes. Branch on these, not on messages.
 #[napi(string_enum)]
 pub enum ErrorCode {
     InvalidConfiguration,
@@ -28,7 +28,7 @@ pub enum ErrorCode {
     InvalidIdentity,
 }
 
-/// An Error recognized by isSdkError. Configuration details never contain input values.
+/// An Error that isSdkError recognizes. It never contains the rejected value.
 #[napi(object)]
 pub struct SdkError {
     pub code: ErrorCode,
@@ -39,7 +39,7 @@ pub struct SdkError {
     pub reason: Option<String>,
 }
 
-/// Narrow an unknown caught value to the SDK's documented error shape.
+/// Check whether a caught value is an SDK error.
 #[napi(ts_return_type = "value is SdkError")]
 pub fn is_sdk_error(value: Unknown) -> bool {
     value.is_error().unwrap_or(false)
@@ -71,7 +71,7 @@ fn error(env: &Env, value: cu_sdk::Error) -> napi::Error {
     }
 }
 
-/// Immutable server-side integration settings. Supply secrets from your host's secret store.
+/// Integration settings. Load the secret from your secret store.
 #[napi(object)]
 pub struct ClientOptions {
     pub client_id: String,
@@ -80,9 +80,9 @@ pub struct ClientOptions {
     pub redirect_uri: String,
     /// Registered HTTPS logout destination on the callback's origin.
     pub post_logout_uri: String,
-    /// Additional exact logout destinations; at most eight including postLogoutUri.
+    /// More exact logout destinations, at most eight with postLogoutUri.
     pub additional_post_logout_uris: Option<Vec<String>>,
-    /// Defaults to __Host-cu_state; must retain the __Host- prefix.
+    /// Defaults to __Host-cu_state. Must keep the __Host- prefix.
     pub cookie_name: Option<String>,
 }
 
@@ -100,7 +100,7 @@ impl ClientOptions {
     }
 }
 
-/// Personal data from authenticated backend UserInfo. Do not log it.
+/// Personal data from ClaveÚnica. Do not log it.
 #[napi(object)]
 pub struct Identity {
     pub run: String,
@@ -113,17 +113,17 @@ pub struct Login(cu_sdk::Login);
 
 #[napi]
 impl Login {
-    /// Navigate the browser here only after committing serverRecord to storage.
+    /// Redirect here only after committing serverRecord.
     #[napi]
     pub fn authorization_url(&self) -> String {
         self.0.authorization_url().into()
     }
-    /// Complete Set-Cookie header value; never put it in a JSON response or log.
+    /// Complete Set-Cookie value. Keep it out of JSON and logs.
     #[napi]
     pub fn set_cookie(&self) -> String {
         self.0.set_cookie().into()
     }
-    /// SHA-256 state lookup key for the host's pending-flow store.
+    /// Key for the stored flow.
     #[napi]
     pub fn storage_key(&self) -> String {
         self.0.storage_key().into()
@@ -133,7 +133,7 @@ impl Login {
     pub fn expires_at(&self) -> f64 {
         self.0.expires_at() as f64
     }
-    /// Sensitive server-only record. Commit it with expiry; never expose it to the browser.
+    /// Secret record. Store it on the server with its expiry.
     #[napi]
     pub fn server_record(&self) -> String {
         self.0.server_record().into()
@@ -166,7 +166,7 @@ impl Callback {
     }
 }
 
-/// Reuse one client per integration. No environment loading, session storage or global logger.
+/// Create one client per integration and reuse it.
 #[napi]
 pub struct Client(Arc<cu_sdk::Client>);
 
@@ -180,7 +180,7 @@ impl Client {
             .map_err(|value| error(env, value))
     }
 
-    /// Generate a fresh state/PKCE flow. Persist it before sending its cookie and redirect.
+    /// Start a login. Commit the record before sending its cookie and redirect.
     #[napi]
     pub fn begin_login(&self, env: &Env) -> Result<Login> {
         self.0
@@ -203,7 +203,7 @@ impl Client {
             .map_err(|value| error(env, value))
     }
 
-    /// Call only after committed atomic flow consumption. Single-use; never retry a code exchange.
+    /// Call only after atomically deleting the stored flow and committing. Never retry it.
     #[napi]
     pub fn complete_login<'env>(
         &self,
@@ -234,12 +234,12 @@ impl Client {
         )
     }
 
-    /// Browser navigation URL. Invalidate the application's session before redirecting here.
+    /// Logout URL for the browser. End the application's session first.
     #[napi]
     pub fn logout_url(&self) -> String {
         self.0.logout_url()
     }
-    /// Exact allowlisted destination selected by host policy, never a browser-supplied URL.
+    /// Logout URL with another configured destination. Never pass browser input.
     #[napi]
     pub fn logout_url_to(&self, env: &Env, destination: String) -> Result<String> {
         self.0
@@ -275,7 +275,7 @@ pub fn read_cookie(cookie_header: Option<String>, name: String) -> Option<String
     cu_sdk::read_cookie(cookie_header.as_deref().map(str::as_bytes), &name).map(str::to_owned)
 }
 
-/// Validate and normalize a RUN; this does not authenticate the person.
+/// Validate and normalize a RUN. This does not authenticate the person.
 #[napi]
 pub fn validate_run(env: &Env, value: String) -> Result<String> {
     cu_sdk::Run::parse(&value)

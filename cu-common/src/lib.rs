@@ -1,9 +1,9 @@
-//! Pure identity validation and error categories shared by every ClaveÚnica binding.
+//! Shared ClaveÚnica types: `Run`, `Identity` and `Error`.
 
 use serde::{Deserialize, Serialize};
 use std::fmt;
 
-/// Safe categories: neither messages nor debug representations contain provider data.
+/// Error categories. Messages and debug output never contain provider data.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, thiserror::Error)]
 pub enum Error {
     #[error("invalid integration configuration: {field} ({reason})")]
@@ -151,7 +151,7 @@ impl fmt::Debug for Identity {
 }
 
 impl Identity {
-    /// Parses the provider wire shape. Calling this alone does not authenticate a person.
+    /// Parse a UserInfo response. This alone does not authenticate a person.
     pub fn from_userinfo(body: &[u8]) -> Result<Self, Error> {
         if body.len() > 65536 {
             return Err(Error::InvalidResponse);

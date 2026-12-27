@@ -1,15 +1,15 @@
 # Errors and diagnostics
 
-Runnable package quickstarts: [Rust](../cu-sdk/README.md), [Python](../sdk-uniffi/README.md), [Bun/Node](../sdk-js/README.md). The [complete hosts and standalone starters](../examples/README.md) cover persistence, authorization, session transactions and browser navigation; a constructor snippet is not a complete login integration. The [architecture decision record](ADR.md) explains the design.
+To add a login, start with the package guide for [Rust](../cu-sdk/README.md), [Python](../sdk-uniffi/README.md) or [Bun and Node.js](../sdk-js/README.md).
 
 ## Branch on categories, not messages
 
-Rust uses `Error` variants. JavaScript exports the string enum `ErrorCode` and `isSdkError(unknown)` for narrowing; Python exports `ErrorCode` with uppercase snake-case members, caught through `SdkError.Refused`. Synchronous and asynchronous SDK failures follow the same contract. Invalid language-level argument types can fail in the binding before the SDK runs; they are not provider failures.
+Rust uses `Error` variants. JavaScript exports the string enum `ErrorCode` and `isSdkError(unknown)`. Python exports `ErrorCode` with uppercase snake-case members, caught through `SdkError.Refused`. Synchronous and asynchronous calls use the same codes. An argument of the wrong type fails before the SDK runs.
 
 | Stable code | Host action |
 | --- | --- |
-| `InvalidConfiguration` | Fix the indicated field/reason at startup; never retry unchanged settings. |
-| `EntropyUnavailable` | Fail closed; investigate operating-system randomness. |
+| `InvalidConfiguration` | Fix the named field before you start the application. |
+| `EntropyUnavailable` | Refuse the login. Check the operating system's random number source. |
 | `InvalidState`, `InvalidCallback` | Reject without consuming another flow or forcing provider logout. |
 | `ExpiredOrUsedFlow` | Start a fresh login; do not replay the old callback. |
 | `InvalidStoredLogin` | Reject; inspect storage/version/integration isolation without logging the record. |
@@ -20,23 +20,23 @@ Rust uses `Error` variants. JavaScript exports the string enum `ErrorCode` and `
 | `ProviderUnavailable` | Provider 5xx/network/deadline failure or unexpected redirect; no session, no automatic exchange retry. |
 | `InvalidResponse`, `InvalidIdentity` | Reject the response; do not log its body or trust an unverified identity. |
 
-For **all browser-bound completion failures**, follow the [logout outcome table](ADR.md#logout-is-a-hostbrowser-operation-not-a-backend-http-call), including local-storage failure behavior. Authentication never grants application membership on its own. A cancellation does not restore a consumed flow or establish that the provider never received a request.
+For **all browser-bound completion failures**, follow the [logout outcome table](ADR.md#logout-is-a-hostbrowser-operation-not-a-backend-http-call). Canceling a call does not restore a consumed flow, and ClaveÚnica may still have received the request.
 
 ## Configuration details contain labels, not values
 
-`field` and `reason` are optional safe labels: Rust exposes accessors, Python and JavaScript expose error attributes. They are absent/null for nonconfiguration failures. Labels use the same snake-case field names across bindings, including JavaScript.
+Configuration errors set `field` and `reason`. Rust exposes them as methods, Python and JavaScript as attributes. Field names use snake case in every language.
 
 | Reason | Remedy |
 | --- | --- |
 | `Required` | Supply the named credential/URL. |
 | `TooLong` | Check credential injection: client ID limit 1,024 bytes; secret limit 4,096 bytes. |
 | `TooMany` | Configure at most eight logout destinations, including the default. |
-| `InvalidUrl`, `NonCanonicalUrl` | Use the exact registered absolute URL, including its path and canonical authority; the SDK will not silently normalize it. |
+| `InvalidUrl`, `NonCanonicalUrl` | Use the exact registered absolute URL, including its path. The SDK does not normalize it. |
 | `ForbiddenUrlComponent` | Remove userinfo, query or fragment from the configured destination. |
 | `HttpsRequired`, `LoopbackNotAllowed` | Use a registered, non-loopback HTTPS destination in every environment. |
 | `OriginMismatch` | Keep every logout destination on the callback's origin. |
 | `UnregisteredDestination` | Select an exact configured logout URL from server-side policy; do not forward a browser-supplied URL. |
 | `InvalidCookieName` | Use an ASCII `__Host-` name, letters/digits/underscore/hyphen only, at most 64 bytes. |
-| `InitializationFailed` | Check client/transport initialization in the deployed runtime. No underlying raw cause is exposed. |
+| `InitializationFailed` | Check client/transport initialization in the deployed runtime. |
 
-Field names identify `client_id`, `client_secret`, `redirect_uri`, `post_logout_uris`, `cookie_name`, or initialization of `client`/`transport`. Neither SDK error display nor debug output contains the rejected value. Do not attach the original configuration, request, provider body, identity or arbitrary exception as log context. [Host startup diagnostics](../examples/README.md#read-safe-structured-logs) also distinguish invalid profile settings from unknown runtime/storage failures.
+The field is `client_id`, `client_secret`, `redirect_uri`, `post_logout_uris`, `cookie_name`, `client` or `transport`. Errors never contain the rejected value. Do not log the configuration, request, provider response or identity with them. The example hosts add their own [startup errors](../examples/README.md#read-safe-structured-logs).

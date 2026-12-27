@@ -1,36 +1,40 @@
 # Release guide
 
-Every owned package shares one version. Each release needs the maintainer's approval and passes the [release gates](ADR.md#release-gates). Record each version's contents in [RELEASES.md](../RELEASES.md) before tagging it.
+Every package shares one version. A release needs the maintainer's approval and must pass the [release gates](ADR.md#release-gates).
 
 ## Assemble a candidate
 
-[CI](../.github/workflows/ci.yml) requires seven native platform targets, including both Alpine architectures, and assembles a candidate only after their runtime tests pass.
+[CI](../.github/workflows/ci.yml) tests the seven native targets and then assembles the candidate. To assemble one by hand:
 
-1. Build/test each target with `python tests/verify.py --release`; retain **only** `target/proof/prod/js`, `prod/wheels` and the pure-Python `prod/adapters` wheels for release. Never ship `target/instrumented` or `target/proof/test`.
-2. Collect the seven `.node` files and production `binding.cjs` / `index.d.ts` in `dist/native`. Run `python tools/package.py dist/native` to create the wrapper, native optional-dependency packages and browser tarball, with version checks and SHA-256 sums. A missing target fails assembly.
-3. Run `cargo package --allow-dirty -p cu-common -p cu-sdk -p cu-axum` and `maturin sdist --manifest-path sdk-uniffi/Cargo.toml --out dist`. Release from a clean, reviewed revision; `--allow-dirty` permits local verification, not undocumented release changes. The package tests check new crate versions with local source patches before they reach crates.io.
-4. Retain source revision, lockfiles, dependency licenses, CI logs and checksums. Confirm registry ownership and all release gates before requesting publication approval.
+1. On each target, run `python tests/verify.py --release`. Keep **only** `js`, `wheels` and the `claveunica-asgi` wheel in `adapters`, all under `target/proof/prod`. Never ship `target/instrumented` or `target/proof/test`.
+2. Collect the seven `.node` files, `binding.cjs` and `index.d.ts` in `dist/native`, then run `python tools/package.py dist/native`. It creates the npm packages and their SHA-256 sums, and fails if a target is missing.
+3. From a clean, reviewed commit, run `cargo package -p cu-common -p cu-sdk -p cu-axum` and `maturin sdist --manifest-path sdk-uniffi/Cargo.toml --out dist`.
+4. Keep the commit ID, lockfiles, dependency licenses, CI logs and checksums. Check registry ownership and the release gates before you ask for approval.
 
 ## Publish
 
-Publish dependencies first: `cu-common` before `cu-sdk` before `cu-axum`, native npm packages before `claveunica-server`, and `claveunica-sdk` before `claveunica-asgi`. Upload only verified wheels/sdist. Registries are not transactional: if publication stops, resume only missing artifacts whose checksums match the reviewed candidate. Never replace a published version; a faulty partial release needs a new version and explicit deprecation/yank approval.
+Publish dependencies first: `cu-common` before `cu-sdk` before `cu-axum`, native npm packages before `claveunica-server`, and `claveunica-sdk` before `claveunica-asgi`.
+
+If publication stops, upload only the missing files, and only if their checksums match the candidate. Never replace a published version. A faulty release needs a new version, and approval to deprecate or yank the old one.
 
 ### Publish from CI
 
-[`release.yml`](../.github/workflows/release.yml) publishes `cu-common`, `cu-sdk`, `cu-axum`, `claveunica-sdk` (seven wheels and the source distribution), `claveunica-asgi`, the seven native npm packages, `claveunica-server` and `claveunica-web`.
+[`release.yml`](../.github/workflows/release.yml) publishes every package.
 
 **One-time setup**
 
 1. In the GitHub repository, create the `release` environment under Settings → Environments. Add the maintainers as required reviewers and limit deployments to `v*` tags.
 2. On PyPI, add a pending trusted publisher in the organization for `claveunica-sdk` and for `claveunica-asgi`: repository `digital-gob-cl/cu-sdk`, workflow `release.yml`, environment `release`.
-3. For the first crates.io release, add a `CARGO_REGISTRY_TOKEN` secret to the `release` environment, scoped to `publish-new` and `publish-update`. After `cu-common`, `cu-sdk` and `cu-axum` exist, configure trusted publishing for all three crates on crates.io (same repository, workflow and environment) and delete the secret.
-4. On npm, configure trusted publishing (same repository, workflow and environment) for `claveunica-server`, `claveunica-web` and each name in `claveunica-server`'s `optionalDependencies`. npm configures only existing packages, so publish a missing name by hand first, from the account that owns `claveunica-server`. npm expires a new configuration that completes no publish within 2 days, so create these no more than 2 days before pushing the release tag; if one shows as expired, delete it and create it again.
+3. For the first crates.io release, add a `CARGO_REGISTRY_TOKEN` secret to the `release` environment, scoped to `publish-new` and `publish-update`. Once the three crates exist, configure trusted publishing for each with the same repository, workflow and environment, then delete the secret.
+4. On npm, configure trusted publishing in the same way for `claveunica-server`, `claveunica-web` and each name in `claveunica-server`'s `optionalDependencies`.
+   - npm configures only existing packages. Publish a missing name by hand first, from the account that owns `claveunica-server`.
+   - A new configuration expires after 2 days without a publish. Create it within 2 days of pushing the tag, and recreate it if it expires.
 
 **Each release**
 
 1. Update the version in every package and add its entry to [RELEASES.md](../RELEASES.md). Merge to `main`.
 2. Tag the reviewed commit and push the tag: `git tag v<version> && git push origin v<version>`.
-3. The workflow checks that the tag matches every package version, runs the full CI matrix and assembles the candidate.
-4. Approve the three `release` jobs in GitHub. Each registry then receives only the files CI tested.
+3. The workflow checks the versions, runs the full CI matrix and assembles the candidate.
+4. Approve the three `release` jobs in GitHub.
 
-A rerun finishes a partial PyPI or npm upload without replacing existing files; npm stops if a published version differs from the candidate. crates.io refuses a version that already exists, so rerun only the jobs that failed.
+If a job fails, rerun only that job. PyPI and npm skip files they already have, and npm stops if a published version differs from the candidate. crates.io refuses a version that already exists.

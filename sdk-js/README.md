@@ -3,7 +3,7 @@
 [![npm](https://img.shields.io/npm/v/claveunica-server.svg)](https://www.npmjs.com/package/claveunica-server)
 [![License: Apache-2.0](https://img.shields.io/badge/license-Apache--2.0-blue)](https://github.com/digital-gob-cl/cu-sdk/blob/main/LICENSE)
 
-Add ClaveÚnica login to your Bun or Node.js backend. The package runs the same Rust code as [`cu-sdk`](https://crates.io/crates/cu-sdk) and [`claveunica-sdk`](https://pypi.org/project/claveunica-sdk/). It includes TypeScript types, and its async calls return Promises without blocking the event loop.
+Add ClaveÚnica login to your Bun or Node.js backend. The package runs the same Rust code as [`cu-sdk`](https://crates.io/crates/cu-sdk) and [`claveunica-sdk`](https://pypi.org/project/claveunica-sdk/). It includes TypeScript types.
 
 ## Installation
 
@@ -20,11 +20,11 @@ You need Bun 1.4.4 or later, or Node.js 22 or later. The package includes binari
 - macOS, x64 and ARM64
 - Windows, x64
 
-On other platforms, the package stops with a clear error.
+Other platforms are not supported.
 
 ## Quickstart
 
-Read `CU_CLIENT_ID` and `CU_CLIENT_SECRET` from your secret store. Use the exact HTTPS addresses you registered with ClaveÚnica. This code checks your configuration and starts a login without contacting ClaveÚnica.
+Read `CU_CLIENT_ID` and `CU_CLIENT_SECRET` from your secret store. Use the exact HTTPS addresses you registered with ClaveÚnica.
 
 ```javascript
 import { Client } from "claveunica-server";
@@ -55,7 +55,7 @@ const login = client.beginLogin();
 - `client.logoutUrl()` uses `postLogoutUri`.
 - `client.logoutUrlTo("https://example.gob.cl/auth/denied")` uses another listed address.
 
-Choose the destination in your server code, never from request parameters. An unlisted address throws a safe configuration error. The Fetch handlers always use `postLogoutUri`.
+Choose the destination in your server code, never from request parameters. An unlisted address throws `InvalidConfiguration`. The Fetch handlers always use `postLogoutUri`.
 
 ## Finish a login
 
@@ -65,7 +65,7 @@ Choose the destination in your server code, never from request parameters. An un
 4. Authorize the RUN with your own rules and create a new session.
 5. Clear the flow cookie with `client.clearCookie()`.
 
-Each callback handle works once, even across concurrent calls. Start a new login instead of retrying a failed exchange.
+The callback handle works once. After a failed code exchange, start a new login.
 
 To log out, commit the session invalidation, then redirect the browser to `client.logoutUrl()`. The browser must visit that address; a backend `fetch` does not end the ClaveÚnica session.
 
@@ -95,7 +95,7 @@ Branch on codes, not messages. Errors never include the provider's response. Log
 
 ## Fetch handlers for Bun and Node
 
-`claveunica-server/fetch` handles the login, callback and logout routes for you. Your application keeps its database, authorization rules, session cookies and CSRF protection. Mount the handlers like this, keeping the raw callback query:
+`claveunica-server/fetch` handles the login, callback and logout routes. Your application keeps its database, authorization rules, session cookies and CSRF protection. Mount the handlers and keep the raw callback query:
 
 ```typescript
 import { createFetchHandlers, type FetchOptions } from "claveunica-server/fetch";
@@ -140,9 +140,9 @@ The handlers never retry a callback or create sessions on their own.
 
 ### Logging
 
-`onEvent(event)` is optional. It receives a safe, read-only event with `timestamp_ms`, `level`, `event`, `request_id`, `status`, `code` and `duration_ms`. Each request gets a new ID. Add environment and level filtering in your own logger.
+`onEvent(event)` is optional. It receives a read-only event with `timestamp_ms`, `level`, `event`, `request_id`, `status`, `code` and `duration_ms`. Each request gets a new ID.
 
-Logging is best effort: the handlers ignore thrown errors and do not wait for async sinks. Use a nonblocking sink, and keep audit records in `onAuthenticated` and `onLogout`.
+The handlers ignore errors in your logger and do not wait for it. Use a nonblocking sink, and keep audit records in `onAuthenticated` and `onLogout`.
 
 ## Browser and environments
 

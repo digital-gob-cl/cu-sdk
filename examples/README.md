@@ -46,7 +46,7 @@ Choose an environment with `CU_PROFILE=development|qa|production`. The default i
 2. Replace the sample origins with your registered origins.
 3. Point `CU_PROFILES_FILE` to your copy.
 
-The file holds JSON data only, never shell code. It accepts these values, none of them secret:
+It accepts these values, none of them secret:
 
 | Field | Default | Meaning |
 | --- | --- | --- |
@@ -74,7 +74,7 @@ python examples/python/host.py
 cargo run -p cu-host-example
 ```
 
-To switch environments, change `CU_PROFILE`, set that deployment's credentials and restart. Set `LOG_LEVEL=debug` to get more detail without editing the profile. The browser needs no configuration; it talks only to its own backend.
+To switch environments, change `CU_PROFILE`, set that deployment's credentials and restart.
 
 The Node.js host uses `node:sqlite`, which needs Node.js 22.13 or later. The Python host runs on Uvicorn and sends each SQLite transaction to a thread, with access logs off. Create SDK clients after your server starts its worker processes. A canceled database thread can still commit its transaction.
 
@@ -127,7 +127,7 @@ bun examples/javascript/bun.js 2>cu-host.log
 jq 'select(.level == "warn" or .level == "error")' cu-host.log
 ```
 
-Even at `debug`, logs exclude URLs, query strings, headers, bodies, cookies, codes, state, verifiers, tokens, identities, SQL and raw exceptions. Apply the same care to your proxy logs and external telemetry. The hosts write nothing to the browser console.
+Even at `debug`, logs exclude URLs, query strings, headers, bodies, cookies, codes, state, verifiers, tokens, identities, SQL and raw exceptions. Apply the same care to your proxy logs and external telemetry.
 
 ## What the host demonstrates
 
@@ -163,6 +163,6 @@ A limit per client does not stop an attacker with many addresses.
 
 ## Test the hosts
 
-Run `python tests/hosts.py` and `python tests/browser.py` to test the hosts against a local simulated provider, without credentials. The host tests also start the production entry points to check profiles, log levels, startup failures and log redaction. Production entry points never accept another provider address. To test with the real ClaveÚnica, use an authorized sandbox integration.
+Run `python tests/hosts.py` and `python tests/browser.py` to test the hosts against a local simulated provider, without credentials. The host tests also start the production entry points to check profiles, log levels, startup failures and log redaction. To test with the real ClaveÚnica, use an authorized sandbox integration.
 
-To test your own application's routes and store, use the [test fixture interface](../tests/README.md). `python tests/smoke_check.py` shows it with a separate Rust application, including a deliberately broken store.
+To test your own application's routes and store, use the [test fixture interface](../tests/README.md). `python tests/smoke_check.py` runs it against a separate Rust application.

@@ -1,6 +1,6 @@
 # Test your application's integration
 
-Check your own ClaveÚnica integration with the same scenarios this repository uses. You write a small Python fixture that starts your application with an isolated database. The runner then logs in, races callbacks and injects failures against a simulated ClaveÚnica. Your routes, SDK client, authorization rules and sessions stay your own.
+Check your own ClaveÚnica integration with the same scenarios this repository uses. You write a small Python fixture that starts your application with an isolated database. The runner then logs in, races callbacks and injects failures against a simulated ClaveÚnica.
 
 ## Try the Rust example
 
@@ -18,8 +18,6 @@ This application uses its own routes, cookie names, metadata, sessions and audit
 - Leaking logs, raw fixture errors and incomplete cleanup must fail.
 - A normal build must refuse to start as a test application.
 
-CI runs this command in its integration job.
-
 To run only the regular scenarios after that build (POSIX shell):
 
 ```sh
@@ -35,7 +33,7 @@ Each scenario prints `RUN smoke/<name>`, then `PASS` once its checks and cleanup
 
 ## Start with a quick HTTP check
 
-When you connect a new application, start with `--profile quick` and a `QuickFixture`. It checks anonymous access, login, the signed-in identity and logout, plus headers and logs. It reads **nothing** from your database, so it does not test one-time use, commit order, races or rollback. The full profile stays the default, so an existing fixture keeps its coverage.
+When you connect a new application, start with `--profile quick` and a `QuickFixture`. It checks anonymous access, login, the signed-in identity and logout, plus headers and logs. It reads **nothing** from your database, so it does not test one-time use, commit order, races or rollback.
 
 ```sh
 CU_SMOKE_BINARY="$PWD/target/instrumented/debug/examples/smoke_consumer" \
@@ -102,7 +100,7 @@ Close database and log handles on every exit, with or without the helper. The ru
 | `fail_commit(operation)` | A context manager that makes the next commit fail for `insert`, `take`, `session` (including your audit) or `logout`. Remove the failure on exit and check your rollback there. Use your real code, not mocked SDK calls or responses. |
 | `logs()` | Returns the captured output of both workers, including shutdown. It is never empty. Return it unredacted, so the runner can detect leaks. |
 
-`Request(path, method="GET", headers={}, body=None)` describes a request to a relative path. `send(origin, request)` makes one request with a time limit and returns `Response(status, headers, body)`. Headers keep every Set-Cookie value. There is no browser cookie jar: the suite checks HTTP and storage, not how a browser enforces Secure or SameSite.
+`Request(path, method="GET", headers={}, body=None)` describes a request to a relative path. `send(origin, request)` makes one request with a time limit and returns `Response(status, headers, body)`. Headers keep every Set-Cookie value. The suite does not test how a browser enforces Secure or SameSite.
 
 ## Scenarios
 

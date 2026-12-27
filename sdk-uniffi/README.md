@@ -22,7 +22,7 @@ On other platforms, pip builds from source and needs Rust.
 
 ## Quickstart
 
-Read `CU_CLIENT_ID` and `CU_CLIENT_SECRET` from your secret store. Use the exact HTTPS addresses you registered with ClaveÚnica. This code checks your configuration and starts a login without contacting ClaveÚnica.
+Read `CU_CLIENT_ID` and `CU_CLIENT_SECRET` from your secret store. Use the exact HTTPS addresses you registered with ClaveÚnica.
 
 ```python
 import os
@@ -47,7 +47,7 @@ Create the client after your server starts its worker processes, then reuse it.
 
 - **Cookie name:** the default is `__Host-cu_state`. Give each integration on the same origin its own `__Host-` name.
 - **Expiry:** `expires_at()` returns Unix **seconds**.
-- **Server record:** it holds the PKCE verifier. Keep it in protected server storage, out of the browser and logs. Encoding it does not encrypt it.
+- **Server record:** it holds the PKCE verifier. It is not encrypted. Keep it in protected server storage, out of the browser and logs.
 
 ### Choose a logout destination
 
@@ -56,7 +56,7 @@ Create the client after your server starts its worker processes, then reuse it.
 - `client.logout_url()` uses `post_logout_uri`.
 - `client.logout_url_to("https://example.gob.cl/auth/denied")` uses another listed address.
 
-Choose the destination in your server code, never from request parameters. An unlisted address raises a safe configuration error. The ASGI handlers always use `post_logout_uri`.
+Choose the destination in your server code, never from request parameters. An unlisted address raises `INVALID_CONFIGURATION`. The ASGI handlers always use `post_logout_uri`.
 
 ## Finish a login
 
@@ -66,7 +66,7 @@ Choose the destination in your server code, never from request parameters. An un
 4. Authorize the RUN with your own rules and create a new session.
 5. Clear the flow cookie with `client.clear_cookie()`.
 
-Each callback handle works once. Start a new login instead of retrying a failed code exchange.
+The callback handle works once. After a failed code exchange, start a new login.
 
 To log out, commit the session invalidation, then redirect the browser to `client.logout_url()`. The browser must visit that address; a server-side request does not end the ClaveÚnica session.
 
@@ -100,7 +100,7 @@ Branch on codes, not messages. Exceptions never include the provider's response.
 
 ## Type checking
 
-The wheel includes `py.typed` and annotations for clients, methods, records and enums. UniFFI 0.33 creates exception variants at runtime, so type checkers see only part of their inheritance and attributes. The test suite checks their runtime behavior.
+The wheel includes `py.typed` and annotations for clients, methods, records and enums. Type checkers see only part of the exception types, because UniFFI creates them at runtime.
 
 ## Environments
 

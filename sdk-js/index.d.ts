@@ -13,36 +13,36 @@ export declare class Callback {
   storageKey(): string
 }
 
-/** Reuse one client per integration. No environment loading, session storage or global logger. */
+/** Create one client per integration and reuse it. */
 export declare class Client {
   constructor(options: ClientOptions)
-  /** Generate a fresh state/PKCE flow. Persist it before sending its cookie and redirect. */
+  /** Start a login. Commit the record before sending its cookie and redirect. */
   beginLogin(): Login
   /** Validate the raw query and Cookie header before accessing storage. Makes no network call. */
   bindCallbackFromCookies(query: string, cookieHeader?: string | undefined | null): Callback
-  /** Call only after committed atomic flow consumption. Single-use; never retry a code exchange. */
+  /** Call only after atomically deleting the stored flow and committing. Never retry it. */
   completeLogin(callback: Callback, serverRecord: string): Promise<Identity>
-  /** Browser navigation URL. Invalidate the application's session before redirecting here. */
+  /** Logout URL for the browser. End the application's session first. */
   logoutUrl(): string
-  /** Exact allowlisted destination selected by host policy, never a browser-supplied URL. */
+  /** Logout URL with another configured destination. Never pass browser input. */
   logoutUrlTo(destination: string): string
   clearCookie(): string
 }
 
 export declare class Login {
-  /** Navigate the browser here only after committing serverRecord to storage. */
+  /** Redirect here only after committing serverRecord. */
   authorizationUrl(): string
-  /** Complete Set-Cookie header value; never put it in a JSON response or log. */
+  /** Complete Set-Cookie value. Keep it out of JSON and logs. */
   setCookie(): string
-  /** SHA-256 state lookup key for the host's pending-flow store. */
+  /** Key for the stored flow. */
   storageKey(): string
   /** Expiry in Unix seconds, not milliseconds. */
   expiresAt(): number
-  /** Sensitive server-only record. Commit it with expiry; never expose it to the browser. */
+  /** Secret record. Store it on the server with its expiry. */
   serverRecord(): string
 }
 
-/** Immutable server-side integration settings. Supply secrets from your host's secret store. */
+/** Integration settings. Load the secret from your secret store. */
 export interface ClientOptions {
   clientId: string
   clientSecret: string
@@ -50,13 +50,13 @@ export interface ClientOptions {
   redirectUri: string
   /** Registered HTTPS logout destination on the callback's origin. */
   postLogoutUri: string
-  /** Additional exact logout destinations; at most eight including postLogoutUri. */
+  /** More exact logout destinations, at most eight with postLogoutUri. */
   additionalPostLogoutUris?: Array<string>
-  /** Defaults to __Host-cu_state; must retain the __Host- prefix. */
+  /** Defaults to __Host-cu_state. Must keep the __Host- prefix. */
   cookieName?: string
 }
 
-/** Stable error categories. Never branch on human-readable messages. */
+/** Error codes. Branch on these, not on messages. */
 export declare const enum ErrorCode {
   InvalidConfiguration = 'InvalidConfiguration',
   EntropyUnavailable = 'EntropyUnavailable',
@@ -73,20 +73,20 @@ export declare const enum ErrorCode {
   InvalidIdentity = 'InvalidIdentity',
 }
 
-/** Personal data from authenticated backend UserInfo. Do not log it. */
+/** Personal data from ClaveÚnica. Do not log it. */
 export interface Identity {
   run: string
   nombres: Array<string>
   apellidos: Array<string>
 }
 
-/** Narrow an unknown caught value to the SDK's documented error shape. */
+/** Check whether a caught value is an SDK error. */
 export declare function isSdkError(value: unknown): value is SdkError
 
 /** Read a cookie from a raw Cookie header by its exact name. Null unless it appears once. */
 export declare function readCookie(cookieHeader: string | undefined | null, name: string): string | null
 
-/** An Error recognized by isSdkError. Configuration details never contain input values. */
+/** An Error that isSdkError recognizes. It never contains the rejected value. */
 export interface SdkError {
   code: ErrorCode
   message: string
@@ -94,5 +94,5 @@ export interface SdkError {
   reason?: string | null
 }
 
-/** Validate and normalize a RUN; this does not authenticate the person. */
+/** Validate and normalize a RUN. This does not authenticate the person. */
 export declare function validateRun(value: string): string

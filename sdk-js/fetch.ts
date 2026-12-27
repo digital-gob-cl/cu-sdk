@@ -1,17 +1,17 @@
 import { isSdkError, type Client, type Identity, ErrorCode } from "./index.js";
 
-/** Sensitive server-only input. Insert without overwriting, then commit. */
+/** Contains secrets. Keep it on the server and out of logs. */
 export interface PendingFlow {
   key: string;
   record: string;
-  /** Unix seconds, not JavaScript milliseconds. */
+  /** Unix seconds, not milliseconds. */
   expiresAt: number;
 }
 
 export interface FlowStore<Context> {
-  /** Resolve true only after commit; false means capacity/conflict. Never log the input. */
+  /** Save without overwriting. Return true only after committing, false when full or in conflict. */
   insert(flow: PendingFlow, request: Request): boolean | Promise<boolean>;
-  /** Atomically take an unexpired record AND its application context; resolve only after commit. */
+  /** Atomically delete an unexpired record and its context. Return only after committing. */
   take(
     key: string,
     now: number,
@@ -21,13 +21,13 @@ export interface FlowStore<Context> {
     | Promise<{ record: string; context: Context } | null>;
 }
 
-/** Authorize first. Return session cookies only after the application's transaction commits. */
+/** Return session cookies only after committing the session. */
 export type LoginResult =
   | { kind: "session"; cookies: string[] }
   | { kind: "identity-only" }
   | { kind: "denied" };
 
-/** Validate exact Origin and session CSRF before invalidation; never report an uncertain commit. */
+/** Return logged-out only after committing the session deletion. */
 export type LogoutResult =
   | { kind: "logged-out"; cookies: string[] }
   | { kind: "rejected"; status: 403 | 413 };
@@ -62,9 +62,9 @@ export interface FetchOptions<Context> {
     context: Context,
   ): LoginResult | Promise<LoginResult>;
   onLogout(request: Request): LogoutResult | Promise<LogoutResult>;
-  /** Per-handler-instance bound, with no waiting queue. The host also owns aggregate limits. */
+  /** Limit for this instance. Extra callbacks get 503. */
   maxConcurrentCallbacks: number;
-  /** Optional safe event sink. Throws/rejections never change an authentication result. */
+  /** Receives log events. Errors here never change the response. */
   onEvent?(event: Readonly<AuthEvent>): void | Promise<void>;
 }
 
@@ -83,11 +83,8 @@ export interface FetchHandlers {
 }
 
 /**
- * Mount login/callback as GET and logout as POST on the application's routes.
- * Mount callback at the client's exact registered URI. Session success returns to `/`;
- * denial, identity-only success and browser-bound protocol failures visit provider logout.
- * onLogout owns exact-Origin/CSRF checks and committed local invalidation.
- * No environment loading, session store, endpoint override or global logger is installed.
+ * Mount login and callback as GET, and logout as POST. Mount callback at the exact registered URI.
+ * onLogout must check the origin and CSRF token.
  */
 export function createFetchHandlers<Context>(
   options: FetchOptions<Context>,

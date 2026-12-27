@@ -8,8 +8,6 @@ Add ClaveÚnica login, callback and logout routes to your ASGI application with 
 pip install claveunica-asgi
 ```
 
-Use the ASGI server you prefer, such as Uvicorn.
-
 ## Usage
 
 1. Create the handlers on the serving event loop, after your server starts its worker processes:
@@ -46,6 +44,6 @@ The concurrency limit applies per handler instance. Your application owns global
 
 ### Logging
 
-`on_event` is optional. It receives a safe, read-only mapping with the event, code, status, request ID, timestamp, duration and level. Use a nonblocking sink, such as a bounded queue's `put_nowait`. Errors in the sink never change the response.
+`on_event` is optional. It receives a read-only mapping with the event, code, status, request ID, timestamp, duration and level. Use a nonblocking sink, such as a bounded queue's `put_nowait`. Errors in the sink never change the response.
 
 Keep audit records in your hooks' transactions. Log events, not scopes, cookies, identities or raw exceptions.

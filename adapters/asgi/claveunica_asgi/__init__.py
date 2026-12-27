@@ -1,4 +1,4 @@
-"""ASGI orchestration only. Protocol behavior stays in the Rust-backed Client."""
+"""ASGI handlers for ClaveÚnica login, callback and logout."""
 
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
@@ -59,11 +59,11 @@ class StoredFlow(Generic[C]):
 
 class FlowStore(Protocol[C]):
     async def insert(self, flow: PendingFlow, request: Request) -> bool:
-        """Commit insert-if-absent and context first; false means capacity/conflict."""
+        """Save without overwriting and commit. Return False when full or in conflict."""
         ...
 
     async def take(self, key: str, now: int) -> StoredFlow[C] | None:
-        """Atomically delete unexpired record/context; return only after commit."""
+        """Atomically delete an unexpired flow and its context. Return only after committing."""
         ...
 
 
@@ -89,11 +89,9 @@ def _cookies(value) -> tuple[str, ...]:
 
 
 class Handlers(Generic[C]):
-    """Mount login/callback/logout as ASGI apps; create after fork on the serving loop.
+    """ASGI apps for login, callback and logout. Create them on the serving event loop.
 
-    Hooks must be async and commit before returning. Use nonblocking store drivers
-    or asyncio.to_thread for blocking transactions. Session success redirects to /.
-    on_event is a synchronous, nonblocking best-effort sink; exceptions are ignored.
+    Hooks are async and commit before returning. on_event must not block.
     """
 
     def __init__(

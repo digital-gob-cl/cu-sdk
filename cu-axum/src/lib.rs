@@ -1,5 +1,5 @@
-//! Mountable Axum handlers. The application owns committed storage, authorization,
-//! sessions and logout CSRF policy. No framework enters the core SDK.
+//! Axum handlers for ClaveÚnica login, callback and logout. The application owns storage,
+//! authorization, sessions and CSRF checks.
 
 use axum::{
     extract::Request,
@@ -17,46 +17,46 @@ use std::{
 };
 use tokio::sync::Semaphore;
 
-/// An opaque host failure. Never put an exception, SQL, identity or request here.
+/// A failure in the application. Carries no details.
 #[derive(Debug)]
 pub struct HostError;
 
-/// Sensitive server-only data returned together by a committed atomic take.
+/// The stored record and context. Contains secrets.
 pub struct StoredFlow<C> {
     pub record: String,
     pub context: C,
 }
 
 pub enum LoginResult {
-    /// Complete Set-Cookie values, returned only after session/audit commit.
+    /// Complete Set-Cookie values. Return them only after committing the session.
     Session(Vec<String>),
     IdentityOnly,
     Denied,
 }
 
 pub enum LogoutResult {
-    /// Complete clearing cookies, returned only after invalidation commit.
+    /// Complete Set-Cookie values that clear the session. Return them only after committing.
     LoggedOut(Vec<String>),
     Forbidden,
     PayloadTooLarge,
 }
 
-/// Implement these operations on the application's store and policy, not the SDK.
+/// Your application's storage, authorization and sessions.
 pub trait Host: Send + Sync + 'static {
     type Context: Send;
-    /// Commit insert-if-absent and request context before returning true.
+    /// Save the flow without overwriting, plus any context. Return true only after committing.
     fn insert(
         &self,
         login: &Login,
         request: &axum::http::request::Parts,
     ) -> impl Future<Output = Result<bool, HostError>> + Send;
-    /// Atomically delete an unexpired record AND context; return only after commit.
+    /// Atomically delete an unexpired record and its context. Return only after committing.
     fn take(
         &self,
         key: &str,
         now: u64,
     ) -> impl Future<Output = Result<Option<StoredFlow<Self::Context>>, HostError>> + Send;
-    /// Authorize, rotate/create the session and commit any business audit first.
+    /// Authorize the person, then create or rotate the session and commit before returning.
     /// The context comes from the browser that started the login. Check this request's session
     /// before changing an existing account.
     fn on_authenticated(
@@ -65,15 +65,14 @@ pub trait Host: Send + Sync + 'static {
         request: Request,
         context: Self::Context,
     ) -> impl Future<Output = Result<LoginResult, HostError>> + Send;
-    /// Validate exact configured Origin and application CSRF before committing deletion.
+    /// Check the exact origin and CSRF token, then commit the session deletion.
     fn on_logout(
         &self,
         request: Request,
     ) -> impl Future<Output = Result<LogoutResult, HostError>> + Send;
 }
 
-/// Safe diagnostic metadata attached to every handler response's extensions.
-/// Logging is host-owned; do not log the request or other response headers.
+/// Log metadata in every response's extensions. Do not log the request or response headers.
 #[derive(Clone, Debug)]
 pub struct AuthEvent {
     pub event: &'static str,

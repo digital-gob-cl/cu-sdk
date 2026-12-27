@@ -16,7 +16,7 @@ You need Rust 1.94 or later. Async calls run on your application's Tokio runtime
 
 ## Quickstart
 
-Create one client per integration and reuse it across requests. Read your credentials from `CU_CLIENT_ID` and `CU_CLIENT_SECRET`. Use the exact HTTPS addresses you registered with ClaveÚnica. This code checks your configuration and starts a login without contacting ClaveÚnica.
+Create one client per integration and reuse it across requests. Read your credentials from `CU_CLIENT_ID` and `CU_CLIENT_SECRET`. Use the exact HTTPS addresses you registered with ClaveÚnica.
 
 ```rust
 use cu_sdk::{Client, Config};
@@ -54,7 +54,7 @@ Add logout destinations when your application shows different outcomes, such as 
 - `logout_url()` uses the first destination.
 - `logout_url_to("https://example.gob.cl/auth/denied")?` uses another listed destination.
 
-Choose the destination in your server code, never from request parameters. An unlisted address returns a safe `InvalidConfiguration` error. The optional HTTP adapters always use the first destination.
+Choose the destination in your server code, never from request parameters. An unlisted address returns `InvalidConfiguration`. The optional HTTP adapters always use the first destination.
 
 ## Finish a login
 
@@ -64,7 +64,7 @@ Choose the destination in your server code, never from request parameters. An un
 4. Authorize `identity.run` with your own rules and create a new session.
 5. Clear the flow cookie with `client.clear_cookie()`.
 
-The callback handle works once. Your storage still guarantees one use across all workers. Start a new login instead of retrying a failed code exchange.
+The callback handle works once. After a failed code exchange, start a new login.
 
 To log out, check the CSRF token and origin, commit the session invalidation, then redirect the browser to `client.logout_url()`.
 
@@ -82,13 +82,13 @@ Log error codes, not identities, flow records or raw errors.
 
 ## Configure your environments
 
-The SDK reads no environment variables and installs no logger. Your application owns storage, sessions, profiles and logging. Every environment uses the same official ClaveÚnica addresses and TLS rules. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
+The SDK reads no environment variables and installs no logger. Every environment uses the same official ClaveÚnica addresses and TLS rules. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
 
 ## Test your integration
 
-Clone the [repository](https://github.com/digital-gob-cl/cu-sdk) and run `python tests/smoke_check.py`. It runs login scenarios against a Rust application with real SQLite, two workers and a simulated provider. It needs no credentials.
+Clone the [repository](https://github.com/digital-gob-cl/cu-sdk) and run `python tests/smoke_check.py`. It runs login scenarios against a simulated provider and needs no credentials.
 
-Adapt the [test fixture](https://github.com/digital-gob-cl/cu-sdk/blob/main/tests/README.md) to your own routes, store and sessions. The runner checks one-time use, races, authorization, failed commits, logout and logs. The simulated provider exists only in separate test builds, never in production packages.
+Adapt the [test fixture](https://github.com/digital-gob-cl/cu-sdk/blob/main/tests/README.md) to your own routes, store and sessions.
 
 ## Probe the ClaveÚnica sandbox
 
@@ -98,4 +98,4 @@ With an authorized integration, set `CU_SANDBOX_CLIENT_ID`, `CU_SANDBOX_CLIENT_S
 cargo test -p cu-sdk --lib sandbox::userinfo_rejects_unissued_token -- --ignored --exact
 ```
 
-The probe calls the official UserInfo address with a token that ClaveÚnica never issued, and expects HTTP 401. It sends no client credentials and fails when the configuration is missing. It confirms the connection, not your client's registration. Regular test runs skip it.
+The probe calls the official UserInfo address with a token that ClaveÚnica never issued, and expects HTTP 401. It confirms the connection, not your client's registration.
