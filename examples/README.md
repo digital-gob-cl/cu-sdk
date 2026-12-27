@@ -141,10 +141,25 @@ Even at `debug`, logs exclude URLs, query strings, headers, bodies, cookies, cod
 
 - Sessions last one hour.
 - Each process keeps up to 1,000 pending flows, replacing the oldest, and handles 32 exchanges at once.
-- About 1,000 anonymous logins during one person's round trip to ClaveÚnica (roughly 8 to 33 per second) replace that person's flow. Rate-limit `/auth/login` per client at your proxy.
+- About 1,000 anonymous logins during one person's round trip to ClaveÚnica (roughly 8 to 33 per second) replace that person's flow. [Rate-limit logins at your proxy](#rate-limit-logins).
 - Add cleanup, limits across workers and your authorization transaction before production.
 
 `CU_IDENTITY_ONLY=1` shows a login that logs out of ClaveÚnica right away, without a local session. Add your identity-only business operation before that redirect. Closing the browser or going offline cannot end the ClaveÚnica session.
+
+### Rate-limit logins
+
+The proxy must limit the same path the application routes. Bun reads `\` as `/` and does not expose the original path, so refuse backslashes and forward the path nginx normalized:
+
+```nginx
+# In http:
+limit_req_zone $binary_remote_addr zone=login:1m rate=5r/s;
+# In your existing server:
+if ($uri ~ "\\\\") { return 400; }
+location /auth/login { limit_req zone=login burst=5 nodelay; proxy_pass http://127.0.0.1:3000/auth/login; }
+location / { proxy_pass http://127.0.0.1:3000/; }
+```
+
+A limit per client does not stop an attacker with many addresses.
 
 ## Test the hosts
 

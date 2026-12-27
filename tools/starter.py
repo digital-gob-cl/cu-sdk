@@ -176,7 +176,7 @@ credentials.
 - **One-time use:** delete each flow in one atomic operation. A read followed by a delete is not
   atomic. Keep flow records out of your logs.
 - **Rate limits:** the example keeps the newest 1,000 pending flows. Rate-limit `/auth/login` per
-  client at your proxy, so anonymous traffic cannot replace real people's logins.
+  client at your proxy. Refuse paths with a backslash, and forward the path the proxy normalized.
 """)
 
 

@@ -261,6 +261,11 @@ def exercise(language):
         workers.expect_log(headers, "cu.logout.succeeded")
         assert db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
         assert request(workers.ports[1], "/auth/session", session)[0] == 401
+        # A proxy limits /auth/login by its path, so no other spelling may start a login. Bun hides
+        # the raw target and reads "\\" as "/"; examples/README.md has the proxy refuse it.
+        for path in ("//x/auth/login", "/auth\\login", "/x\\..\\auth/login"):
+            if language != "bun" or path.startswith("//"):
+                assert request(workers.ports[0], path)[0] == 404, (language, path)
         for mode in ("denial", "expired", "invalid-grant", "wrong-dv", "commit-failure"):
             cookie, path, code, state = flow(workers, provider, mode)
             if mode == "denial":

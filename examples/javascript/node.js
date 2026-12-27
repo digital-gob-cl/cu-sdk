@@ -5,7 +5,12 @@ import { configuration, fromEnvironment, startupFailure } from "./host.js";
 export function serve(handle, port) {
   return createServer(async (incoming, outgoing) => {
     try {
-      const request = new Request(new URL(incoming.url, "http://127.0.0.1"), {
+      // new URL(target, base) reads "//x" as a host and "\" as "/". Keep the path as
+      // text so routing sees what the proxy matched, and keep the query raw for the SDK.
+      const target = incoming.url.replace(/^\/?([^?]*)/, (_, path) =>
+        path.replaceAll("\\", "%5C"),
+      );
+      const request = new Request("http://127.0.0.1/" + target, {
         method: incoming.method,
         headers: incoming.headers,
         ...(incoming.method !== "GET" && incoming.method !== "HEAD"
