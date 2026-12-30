@@ -292,6 +292,10 @@ impl Client {
                 })?,
         );
         let http = reqwest::Client::builder()
+            // Another crate can enable reqwest's native TLS or system roots, which become defaults.
+            .use_rustls_tls()
+            .tls_built_in_root_certs(false)
+            .tls_built_in_webpki_certs(true)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .https_only(!test)

@@ -52,7 +52,7 @@ A separate read and delete, a per-process mutex or a signed cookie does not guar
 | UserInfo | `/openid/userinfo/` | Backend POST with Bearer token |
 | Logout | `/api/v1/accounts/app/logout` | Browser top-level GET to a configured destination |
 
-Every environment uses these endpoints with its own credentials. Published packages cannot override the endpoints, inject an HTTP client or disable certificate validation. Only separate test builds can. Backend calls use TLS 1.2+, follow no redirects, read at most 64 KiB, time out after 10 seconds per call and 20 seconds per login, and never retry a code exchange. Errors never carry provider bodies, tokens, credentials or RUNs. The redirect URI must use HTTPS, avoid loopback addresses and match the registered one byte for byte.
+Every environment uses these endpoints with its own credentials. Published packages cannot override the endpoints, inject an HTTP client or disable certificate validation. Only separate test builds can. Backend calls use rustls with TLS 1.2+ and the root certificates compiled into each package, so a change of roots needs a release and not a system update. They follow no redirects, read at most 64 KiB, time out after 10 seconds per call and 20 seconds per login, and never retry a code exchange. Errors never carry provider bodies, tokens, credentials or RUNs. The redirect URI must use HTTPS, avoid loopback addresses and match the registered one byte for byte.
 
 ### Identity is the RUN from UserInfo
 
