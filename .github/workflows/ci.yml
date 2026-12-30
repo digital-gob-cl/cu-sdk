@@ -199,6 +199,7 @@ jobs:
           npm ci --prefix sdk-js
           python tools/package.py dist/native
           pipx run maturin==1.11.5 sdist --manifest-path sdk-uniffi/Cargo.toml --out dist/wheels
+          pip wheel --no-deps ./adapters/alias --wheel-dir dist/wheels
           pipx run twine check --strict dist/wheels/*
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
