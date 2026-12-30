@@ -162,6 +162,20 @@ location / { proxy_pass http://127.0.0.1:3000/; }
 
 A limit per client does not stop an attacker with many addresses.
 
+### Keep callback addresses out of proxy logs
+
+The callback address carries the authorization code. By default nginx logs it, so log only the path. Set this for the whole server, because an error page or the icon request also logs the address:
+
+```nginx
+# In http:
+log_format path '$remote_addr - [$time_local] "$request_method $uri $server_protocol" $status $body_bytes_sent';
+# In your existing server, in place of its access_log and error_log:
+access_log /var/log/nginx/access.log path;
+error_log /var/log/nginx/error.log crit;
+```
+
+`error.log` then omits failed connections to the host, but the 502 stays in `access.log`. If the host listens on a Unix socket, use `alert` instead of `crit`.
+
 ## Test the hosts
 
 Run `python tests/hosts.py` and `python tests/browser.py` to test the hosts against a local simulated provider, without credentials. The host tests also start the production entry points to check profiles, log levels, startup failures and log redaction. To test with the real ClaveÚnica, use an authorized sandbox integration.
