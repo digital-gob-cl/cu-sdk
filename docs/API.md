@@ -11,7 +11,7 @@ Rust uses `Error` variants. JavaScript exports the string enum `ErrorCode` and `
 | `InvalidConfiguration` | Fix the named field before you start the application. |
 | `EntropyUnavailable` | Refuse the login. Check the operating system's random number source. |
 | `InvalidState`, `InvalidCallback` | Reject without consuming another flow or forcing provider logout. |
-| `ExpiredOrUsedFlow` | Start a fresh login; do not replay the old callback. |
+| `ExpiredOrUsedFlow` | No session; navigate through provider logout before a fresh login. Do not replay the old callback. |
 | `InvalidStoredLogin` | Reject; inspect storage/version/integration isolation and the workers' clocks (at most 60 seconds apart) without logging the record. |
 | `AccessDenied` | No session; clear the consumed flow cookie and navigate through provider logout. |
 | `InvalidClient` | Check the deployed credential pair and provider registration, never log them. |
