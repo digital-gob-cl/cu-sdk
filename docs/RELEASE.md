@@ -23,6 +23,10 @@ If publication stops, upload only the missing files, and only if their checksums
 
 Versions 0.1.0 to 0.2.0 ask for native packages that this project does not build, and Bun downloads them when a project has no `node_modules`. The account that owns `claveunica-server` holds a `0.0.0-reserved` version of the names that Bun can request: `claveunica-server-` followed by `darwin-universal`, `win32-arm64-msvc`, `freebsd-x64`, `freebsd-arm64`, `android-arm64` and `wasm32-wasi`. Never unpublish or transfer them.
 
+### Update the build tools
+
+The release images check every tool against [`SHA256SUMS`](../tests/platforms/SHA256SUMS), and pip checks [`tools/requirements`](../tools/requirements). When you change a version, take the new sums from its publisher. The [dependency audit](../.github/workflows/audit.yml) runs every week and on each lockfile change.
+
 ### Publish from CI
 
 [`release.yml`](../.github/workflows/release.yml) publishes every package.
