@@ -97,7 +97,7 @@ Para compilar y verificar el repositorio sin credenciales de ClaveÚnica, instal
 y maturin 1.11.5. Luego ejecuta:
 
 ```sh
-python -m pip install maturin==1.11.5 ruff==0.15.7
+python -m pip install -r tools/requirements/build.txt
 npm ci
 npm ci --prefix sdk-js
 python tests/verify.py --release
