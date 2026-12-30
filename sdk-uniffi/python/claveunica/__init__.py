@@ -7,6 +7,10 @@ _embedded_login = embedded_login  # noqa: F405
 del embedded_login  # noqa: F821
 
 
+# The generated text contains the RUN and the names, and str() and f-strings use it.
+Identity.__str__ = Identity.__repr__ = lambda self: "Identity([redacted])"  # noqa: F405
+
+
 def _refuse_copy(self):
     raise TypeError(f"Cannot copy or pickle {type(self).__name__}. Pass the same object instead.")
 
