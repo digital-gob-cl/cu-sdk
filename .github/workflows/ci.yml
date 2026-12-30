@@ -58,7 +58,6 @@ jobs:
           name: sdk-${{ matrix.target }}
           path: |
             target/proof/prod/js/*.node
-            target/proof/prod/js/binding.cjs
             target/proof/prod/js/index.d.ts
             target/proof/prod/wheels/*.whl
             target/proof/prod/adapters/*.whl
@@ -106,7 +105,6 @@ jobs:
           name: sdk-linux-${{ matrix.arch }}-${{ matrix.libc }}
           path: |
             target/proof/prod/js/*.node
-            target/proof/prod/js/binding.cjs
             target/proof/prod/js/index.d.ts
             target/proof/prod/wheels/*.whl
             target/proof/prod/adapters/*.whl
@@ -195,7 +193,7 @@ jobs:
           mkdir -p dist/native dist/wheels
           find artifacts -name '*.node' -exec cp {} dist/native/ \;
           find artifacts -name '*.whl' -exec cp {} dist/wheels/ \;
-          cp artifacts/sdk-x86_64-apple-darwin/prod/js/{binding.cjs,index.d.ts} dist/native/
+          cp artifacts/sdk-x86_64-apple-darwin/prod/js/index.d.ts dist/native/
           npm ci --prefix sdk-js
           python tools/package.py dist/native
           pipx run maturin==1.11.5 sdist --manifest-path sdk-uniffi/Cargo.toml --out dist/wheels

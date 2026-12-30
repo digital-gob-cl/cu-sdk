@@ -3,8 +3,8 @@
   "private": true,
   "scripts": {
     "lint": "eslint .",
-    "format:check": "prettier --check 'eslint.config.mjs' 'examples/**/*.{js,css,json}' 'web/*.{js,css,html,json}' 'tests/*.mjs' 'sdk-js/{index,browser}.js' 'sdk-js/fetch.ts' 'sdk-js/package.json' 'package.json' '.github/workflows/*.yml'",
-    "format": "prettier --write 'eslint.config.mjs' 'examples/**/*.{js,css,json}' 'web/*.{js,css,html,json}' 'tests/*.mjs' 'sdk-js/{index,browser}.js' 'sdk-js/fetch.ts' 'sdk-js/package.json' 'package.json' '.github/workflows/*.yml'"
+    "format:check": "prettier --check 'eslint.config.mjs' 'examples/**/*.{js,css,json}' 'web/*.{js,css,html,json}' 'tests/*.mjs' 'sdk-js/{index,browser}.js' 'sdk-js/binding.cjs' 'sdk-js/fetch.ts' 'sdk-js/package.json' 'package.json' '.github/workflows/*.yml'",
+    "format": "prettier --write 'eslint.config.mjs' 'examples/**/*.{js,css,json}' 'web/*.{js,css,html,json}' 'tests/*.mjs' 'sdk-js/{index,browser}.js' 'sdk-js/binding.cjs' 'sdk-js/fetch.ts' 'sdk-js/package.json' 'package.json' '.github/workflows/*.yml'"
   },
   "devDependencies": {
     "eslint": "10.17.0",

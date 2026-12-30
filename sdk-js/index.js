@@ -8,5 +8,4 @@ export const {
   isSdkError,
   readCookie,
   validateRun,
-  __napiBindingTarget,
 } = binding;

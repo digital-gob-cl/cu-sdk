@@ -59,8 +59,7 @@ def build(kind, release=False):
             ROOT / "sdk-js/node_modules/@napi-rs/cli/dist/cli.js",
             "build",
             "--platform",
-            "--js",
-            "binding.cjs",
+            "--no-js",
             "--dts",
             "index.d.ts",
             "--output-dir",
@@ -182,7 +181,6 @@ class Consumer:
         env = os.environ.copy()
         env.update(extra_env or {})
         env.pop("PYTHONPATH", None)
-        env.pop("NAPI_RS_NATIVE_LIBRARY_PATH", None)
         env["PATH"] = ""  # Installed consumers cannot invoke Rust or an install-time compiler.
         self.process = subprocess.Popen(
             command,

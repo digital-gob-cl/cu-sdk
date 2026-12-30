@@ -65,6 +65,25 @@ def main():
             )
     finally:
         shutil.move(moved, native)
+    manifest = native / "package.json"
+    original = manifest.read_text()
+    unsupported = "Object.defineProperty(process, 'platform', { value: 'freebsd' });"
+    try:
+        for setup, content, expected in (
+            ("", original.replace(version, "0.0.1"), "found 0.0.1"),
+            (unsupported, original, "no native binding for freebsd-"),
+        ):
+            manifest.write_text(content)
+            for runtime in ("node", "bun"):
+                result = subprocess.run(
+                    [runtime, "--eval", setup + "import('claveunica-server')"],
+                    cwd=javascript,
+                    capture_output=True,
+                    text=True,
+                )
+                assert result.returncode != 0 and expected in result.stderr, result.stderr
+    finally:
+        manifest.write_text(original)
     (javascript / "browser-entry.js").write_text(
         'import "claveunica-server";\nimport "claveunica-server/fetch";\n'
     )
@@ -101,7 +120,7 @@ def main():
                 archive.extractfile("package/" + name).read() == (ROOT / "web" / name).read_bytes()
             )
     print(
-        "PASS npm: installed TypeScript API, missing prebuild rejection, browser guard, static assets and notices",
+        "PASS npm: installed TypeScript API, missing, mismatched and unsupported prebuild rejection, browser guard, static assets and notices",
         flush=True,
     )
     mismatch = OUT / "mismatched-python"

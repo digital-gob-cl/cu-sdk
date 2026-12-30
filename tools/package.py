@@ -3,6 +3,7 @@
 import argparse
 import hashlib
 import json
+import re
 from pathlib import Path
 import shutil
 import subprocess
@@ -21,10 +22,9 @@ def pack_npm(native_dir, output, require_all=True):
     output = Path(output).resolve()
     wrapper = output / "wrapper"
     wrapper.mkdir(parents=True, exist_ok=True)
-    for name in ("index.js", "browser.js", "LICENSE", "README.md"):
+    for name in ("index.js", "binding.cjs", "browser.js", "LICENSE", "README.md"):
         shutil.copy2(ROOT / "sdk-js" / name, wrapper / name)
-    for name in ("index.d.ts", "binding.cjs"):
-        shutil.copy2(native_dir / name, wrapper / name)
+    shutil.copy2(native_dir / "index.d.ts", wrapper / "index.d.ts")
     package = json.loads((ROOT / "sdk-js/package.json").read_text())
     package["files"].remove("*.node")
     (wrapper / "package.json").write_text(json.dumps(package, indent=2) + "\n")
@@ -46,7 +46,13 @@ def pack_npm(native_dir, output, require_all=True):
     run(["node", CLI, "create-npm-dirs", "--npm-dir", "npm"], wrapper)
     natives = []
     dependencies = {}
-    for manifest in sorted((wrapper / "npm").glob("*/package.json")):
+    manifests = sorted((wrapper / "npm").glob("*/package.json"))
+    published = {json.loads(manifest.read_text())["name"] for manifest in manifests}
+    loader = (wrapper / "binding.cjs").read_text()
+    requested = set(re.findall(r'require\("([^"./][^"/]*)', loader))
+    if requested != published:
+        raise ValueError(f"The loader and the published packages differ: {requested ^ published}")
+    for manifest in manifests:
         metadata = json.loads(manifest.read_text())
         binary = native_dir / metadata["main"]
         if not binary.exists():
@@ -72,7 +78,7 @@ def pack_npm(native_dir, output, require_all=True):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "native_dir", type=Path, help="All seven production .node files, binding.cjs and index.d.ts"
+        "native_dir", type=Path, help="All seven production .node files and index.d.ts"
     )
     parser.add_argument("--output", type=Path, default=ROOT / "dist/npm")
     args = parser.parse_args()
