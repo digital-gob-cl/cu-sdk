@@ -24,6 +24,7 @@
     {"name": "token-401", "error": "ProviderRejected"},
     {"name": "token-503", "error": "ProviderUnavailable"},
     {"name": "token-503-invalid-grant", "error": "ProviderUnavailable"},
+    {"name": "token-503-large", "error": "ProviderUnavailable"},
     {"name": "userinfo-401", "error": "ProviderRejected"},
     {"name": "userinfo-499", "error": "ProviderRejected"},
     {"name": "userinfo-500", "error": "ProviderUnavailable"},

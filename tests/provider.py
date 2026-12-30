@@ -182,6 +182,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 return self.reply(503, {"error": "invalid_grant", "error_description": SECRET})
             if mode == "token-307":
                 return self.reply(307, {}, {"Location": self.server.origin + "/leak"})
+            if mode == "token-503-large":
+                return self.reply(503, b"x" * 65537)
             if mode == "token-large":
                 return self.reply(200, b"x" * 65537)
             if mode == "token-json":

@@ -527,10 +527,7 @@ impl Client {
             ("code_verifier", record.verifier.as_str()),
         ]);
         let (status, body) = self.answer(request).await?;
-        if !(200..300).contains(&status) {
-            if !(400..500).contains(&status) {
-                return Err(Error::ProviderUnavailable);
-            }
+        if status >= 400 {
             let value: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             return Err(match value["error"].as_str() {
                 Some("invalid_grant") => Error::CodeRejected,
@@ -554,16 +551,13 @@ impl Client {
                     .bearer_auth(&token.access_token),
             )
             .await?;
-        if !(200..300).contains(&status) {
-            return Err(if (400..500).contains(&status) {
-                Error::ProviderRejected
-            } else {
-                Error::ProviderUnavailable
-            });
+        if status >= 400 {
+            return Err(Error::ProviderRejected);
         }
         Identity::from_userinfo(&body)
     }
 
+    /// Returns only 2xx and 4xx answers. An error page of any size means the provider is unavailable.
     async fn answer(
         &self,
         request: reqwest::RequestBuilder,
@@ -573,6 +567,9 @@ impl Client {
             .await
             .map_err(|_| Error::ProviderUnavailable)?;
         let status = response.status().as_u16();
+        if !matches!(status, 200..300 | 400..500) {
+            return Err(Error::ProviderUnavailable);
+        }
         if response
             .content_length()
             .is_some_and(|length| length > MAX_RESPONSE as u64)
