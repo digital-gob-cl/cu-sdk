@@ -175,7 +175,10 @@ export function createFetchHandlers<Context>(
         if (kind === "rejected") {
           const rejected = result.status;
           if (rejected === 403 || rejected === 413)
-            return respond("Forbidden", rejected);
+            return respond(
+              rejected === 413 ? "Payload too large" : "Forbidden",
+              rejected,
+            );
         }
         // Anything else is a host contract violation: never claim logout.
         if (kind !== "logged-out") throw new TypeError("Invalid logout result");

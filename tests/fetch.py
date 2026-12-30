@@ -206,6 +206,7 @@ def exercise(kind, language):
                     body=body,
                 )
                 assert response["status"] == status and not response["cookies"]
+                assert response["body"] == ("Payload too large" if status == 413 else "Forbidden")
                 event(response, "cu.logout.failed", "RequestRejected")
             for malformed in (
                 "rejected-without-status",
