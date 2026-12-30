@@ -243,7 +243,10 @@ def begin(consumer, client):
     params = urllib.parse.parse_qs(urllib.parse.urlsplit(login["url"]).query)
     state = params["state"][0]
     record = json.loads(login["record"])
-    prefix, attributes = "__Host-cu_state=", "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"
+    prefix, attributes = (
+        "__Host-cu_state=",
+        "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=3600",
+    )
     assert login["cookie"].startswith(prefix) and login["cookie"].endswith(attributes)
     secret = login["cookie"].removeprefix(prefix).removesuffix(attributes)
     assert len(secret) == len(state) == len(record["verifier"]) == 43

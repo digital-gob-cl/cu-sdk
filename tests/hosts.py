@@ -167,6 +167,8 @@ def flow(workers, provider, mode="ok"):
     assert headers["Cache-Control"] == "no-store" and headers["Referrer-Policy"] == "no-referrer"
     assert "HttpOnly" in headers["Set-Cookie"] and "Secure" in headers["Set-Cookie"]
     workers.expect_log(headers, "cu.login.started")
+    cookie_seconds = int(re.search(r"Max-Age=([0-9]+)", headers["Set-Cookie"])[1])
+    assert cookie_seconds > 600, "a return after the flow expires must still carry the cookie"
     cookie = headers["Set-Cookie"].split(";", 1)[0]
     code = provider.register(headers["Location"], mode)
     state = provider.flows[code]["params"]["state"]

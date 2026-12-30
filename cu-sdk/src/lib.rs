@@ -21,6 +21,8 @@ pub const PROVIDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Time limit for all requests in [`Client::complete_login`].
 pub const LOGIN_COMPLETION_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_RESPONSE: usize = 64 * 1024;
+/// The cookie outlives the flow, so a late callback is recognized and can log out of ClaveÚnica.
+const FLOW_COOKIE_SECONDS: u64 = 3600;
 /// How far ahead the clock of the worker that started a login may run.
 const CLOCK_TOLERANCE_SECONDS: u64 = 60;
 
@@ -387,7 +389,7 @@ impl Client {
         );
         Ok(Login {
             authorization_url: url.into(),
-            set_cookie: self.cookie(browser_secret.expose_secret(), 600),
+            set_cookie: self.cookie(browser_secret.expose_secret(), FLOW_COOKIE_SECONDS),
             storage_key,
             expires_at,
             record,
