@@ -41,9 +41,10 @@ def build(kind, release=False):
     if kind == "test":
         env["RUSTFLAGS"] = env.get("RUSTFLAGS", "") + " --cfg cu_test"
     else:
-        assert "cu_test" not in env.get("RUSTFLAGS", ""), (
-            "production build must not enable test API"
-        )
+        # Cargo also reads CARGO_BUILD_RUSTFLAGS and CARGO_TARGET_<TRIPLE>_RUSTFLAGS.
+        for name, value in env.items():
+            if name.endswith("RUSTFLAGS") and "cu_test" in value:
+                raise ValueError(f"{name} enables the test API in a production build")
     env["CARGO_TARGET_DIR"] = str(ROOT / ("target/instrumented" if kind == "test" else "target"))
     destination = OUT / kind
     js = destination / "js"
