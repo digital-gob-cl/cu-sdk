@@ -145,6 +145,13 @@ async def exercise(database, provider):
     malformed = await call(auth.logout, "POST")
     assert malformed["status"] == 503 and b"set-cookie" not in dict(malformed["headers"])
     assert b"location" not in dict(malformed["headers"])
+    for control in ("\r", "\0", "\x01", "\x7f"):
+        logout_result = LogoutResult("logged-out", (f"__Host-app={control}",))
+        malformed = await call(auth.logout, "POST")
+        assert malformed["status"] == 503 and events[-1]["code"] == "HostUnavailable"
+    logout_result = LogoutResult("logged-out", (" __Host-app=a b; Path=/\t",))
+    trimmed = await call(auth.logout, "POST")
+    assert (b"set-cookie", b"__Host-app=a b; Path=/") in trimmed["headers"]
     awaited = []
 
     async def log_later(event):
@@ -216,6 +223,7 @@ async def exercise(database, provider):
             raise AssertionError("cancellation ignored")
         except asyncio.CancelledError:
             pass
+        assert events[-1]["code"] == "HostUnavailable"
         with connect() as db:
             assert db.execute("SELECT count(*) FROM pending").fetchone()[0] == 1
         blocked = None

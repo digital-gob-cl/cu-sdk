@@ -148,12 +148,13 @@ class Handlers(Generic[C]):
                 ("x-content-type-options", "nosniff"),
                 ("x-request-id", request_id),
             ]
-            headers += [("set-cookie", cookie) for cookie in cookies]
+            # Servers such as uvicorn drop a response whose header has whitespace at an edge.
+            headers += [("set-cookie", cookie.strip(" \t")) for cookie in cookies]
             if location is not None:
                 headers.append(("location", location))
             if allow is not None:
                 headers.append(("allow", allow))
-            if any("\r" in v or "\n" in v or "\0" in v for _, v in headers):
+            if any(c < " " and c != "\t" or c == "\x7f" for _, v in headers for c in v):
                 raise ValueError("Invalid response header")
             encoded = [(k.encode("ascii"), v.encode("latin-1")) for k, v in headers]
             status = result
@@ -234,7 +235,8 @@ class Handlers(Generic[C]):
             await send(result)
             await send({"type": "http.response.body", "body": b""})
         finally:
-            code = code or ("RequestRejected" if status >= 400 else None)
+            if code is None and status >= 400:
+                code = "HostUnavailable" if status >= 500 else "RequestRejected"
             event = {
                 "timestamp_ms": int(time.time() * 1000),
                 "level": "error" if status >= 500 else "warn" if code else "info",
