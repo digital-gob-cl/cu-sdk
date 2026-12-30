@@ -14,12 +14,37 @@ pip install claveunica-asgi
 
    `Handlers(client=client, store=store, on_authenticated=authenticated, on_logout=logout, max_concurrent_callbacks=32)`
 
-2. Mount `auth.login`, `auth.callback` and `auth.logout` as ASGI applications at your login, registered callback and logout paths.
+2. Serve `auth.login`, `auth.callback` and `auth.logout` as ASGI applications at your exact login, registered callback and logout paths. In Starlette and FastAPI, [use `Route`, not `Mount`](#starlette-and-fastapi).
 3. Pass the original scope, so the raw `query_string` and repeated headers reach the handlers.
 
 The handlers accept GET for login and callback, and POST for logout.
 
 See the [complete ASGI and SQLite host](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/python/host.py) for every hook.
+
+### Starlette and FastAPI
+
+`Mount` answers `/auth/callback` with a redirect to `/auth/callback/`, which repeats the authorization code in another address. Use `Route` with an object, because Starlette treats a plain function or method as a request handler instead of an ASGI application.
+
+```python
+from starlette.routing import Route
+
+
+class Endpoint:
+    def __init__(self, app):
+        self.app = app
+
+    async def __call__(self, scope, receive, send):
+        await self.app(scope, receive, send)
+
+
+routes = [
+    Route("/auth/login", Endpoint(auth.login)),
+    Route("/auth/callback", Endpoint(auth.callback)),
+    Route("/auth/logout", Endpoint(auth.logout)),
+]
+```
+
+Pass them to `Starlette(routes=routes)` or `FastAPI(routes=routes)`.
 
 ### Store and hooks
 
