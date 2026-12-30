@@ -2,6 +2,24 @@
 
 What each version contains. The [release guide](docs/RELEASE.md) describes how to publish one.
 
+## 0.2.2
+
+Security and reliability fixes. We recommend that every host updates.
+
+- A page on another subdomain could interrupt a login in progress by loading your login address as an image, script or frame. The login handlers now refuse those requests with a 403.
+- **Check your client ID and secret before you update.** The client no longer starts when either one contains a control character, such as the line break at the end of a secret file. The reason is `ControlCharacter`. A space or a byte order mark (BOM) at the start or end gives `SurroundingSpace`.
+- The client no longer starts with the address `0.0.0.0` or `[::]`, or with the cookie name `__Host-` and nothing after it.
+- An error page over 64 KiB from ClaveÚnica now gives `ProviderUnavailable`. Before, it gave `InvalidResponse`.
+- `cu-sdk`: the client now trusts only the root certificates compiled into it. Before, another crate in your application could make it trust the certificates of the operating system. If your network inspects TLS and your logins depended on that, they now fail with `ProviderUnavailable`.
+- `claveunica-server`: when your store returns no record, the callback now answers 503. Before, it logged the person out of ClaveÚnica.
+- `claveunica-server`: `isSdkError` now returns `false` for an error with a getter that throws. Before, it threw that error.
+- `claveunica-asgi`: `on_event` can now be an async function. Before, its events were lost.
+- `claveunica-asgi`: a cookie with a control character now answers 503. The handlers remove spaces and tabs at the start and end of a cookie. Before, the server could drop the response after the log reported success.
+- `claveunica-sdk`: `str(identity)` no longer contains the RUN or the names. Read `identity.run`, `identity.nombres` and `identity.apellidos`.
+- `claveunica-web`: `getSession` now always asks the page's own site. Before, a `<base>` element could send the request to another site.
+- **If you copied an example host**, copy its changes. Only the owner can now read a new database. For an existing one, run `chmod 600` on the database and its `-wal` and `-shm` files.
+- The Linux release images check Rust, Bun and Node.js against known checksums. A weekly job looks for vulnerable dependencies.
+
 ## 0.2.1
 
 Security and reliability fixes. We recommend that every host updates. Thanks to Sebastián Cifuentes for the report.
