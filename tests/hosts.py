@@ -236,6 +236,11 @@ def exercise(language):
                 "default-src 'none'"
             )
             workers.expect_log(headers, event, "RequestRejected")
+        status, headers, _ = request(
+            workers.ports[0], "/auth/logout", method="POST", body=b"\xff", origin=workers.origin
+        )
+        assert status == 403
+        workers.expect_log(headers, "cu.logout.failed", "RequestRejected")
         cookie, path, code, state = flow(workers, provider, "slow")
         saved = db.execute("SELECT record FROM flows WHERE key = ?", (digest(state),)).fetchone()[0]
         assert state not in saved

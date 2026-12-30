@@ -244,7 +244,7 @@ def create_app(
             body = await request.body(1024)
         except BodyTooLarge:
             return LogoutResult("rejected", status=413)
-        supplied = parse_qs(body.decode(), keep_blank_values=True).get("csrf", [])
+        supplied = parse_qs(body.decode(errors="replace"), keep_blank_values=True).get("csrf", [])
 
         def invalidate(db):
             value = request.cookie("__Host-cu_session")
