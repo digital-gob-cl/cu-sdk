@@ -55,6 +55,7 @@ It accepts these values, none of them secret:
 | `PORT` | `3000` | The internal loopback port, from `1` to `65535`. Serve HTTPS from a trusted reverse proxy. |
 | `LOG_LEVEL` | `info` | `debug`, `info`, `warn`, `error` or `off`. |
 
+- **Keep the database in a directory that only the service account can open** (`chmod 700`). The hosts create it with the default permissions, which often let other accounts read the RUNs and names.
 - Process variables override the profile file. An empty variable counts as an invalid value.
 - Without `CU_PROFILES_FILE`, set the same variables directly.
 - A missing or malformed file, an unknown profile or field, or an invalid value stops the host at startup.
