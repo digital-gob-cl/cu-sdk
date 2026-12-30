@@ -1,6 +1,8 @@
 //! Axum handlers for ClaveÚnica login, callback and logout. The application owns storage,
 //! authorization, sessions and CSRF checks.
 
+#![forbid(unsafe_code)]
+
 use axum::{
     extract::Request,
     http::{HeaderValue, StatusCode, header},

@@ -1,5 +1,7 @@
 //! Server-side ClaveÚnica login. Delete each stored flow and commit before completing it.
 
+#![forbid(unsafe_code)]
+
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 pub use cu_common::{Error, Identity, Run};
 use rand::{TryRngCore, rngs::OsRng};
