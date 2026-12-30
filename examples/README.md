@@ -165,6 +165,10 @@ location / { proxy_pass http://127.0.0.1:3000/; }
 - **Keep the body limit.** The hosts answer without reading large bodies. With several hosts behind it, nginx counts those closed connections as failures and answers 502 to other people. The limit covers the whole server. Raise it only in the locations that receive larger bodies.
 - A limit per client does not stop an attacker with many addresses.
 
+### Do not share the domain with untrusted sites
+
+A site on a sibling subdomain can set cookies for the parent domain. It cannot replace a `__Host-` cookie, but a few large ones make nginx, Node.js or Bun refuse every request with 400 or 431. Do not host third-party content on sibling subdomains.
+
 ### Keep callback addresses out of proxy logs
 
 The callback address carries the authorization code. By default nginx logs it, so log only the path. Set this for the whole server, because an error page or the icon request also logs the address:
