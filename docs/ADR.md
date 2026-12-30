@@ -35,10 +35,10 @@ A separate read and delete, a per-process mutex or a signed cookie does not guar
 
 ### State, PKCE and callback rules
 
-- State and verifier: 32 bytes of OS randomness each, unpadded base64url. Persist only the state's SHA-256, with a 600-second expiry (`now >= expires_at` is expired).
+- Flow cookie and verifier: 32 bytes of OS randomness each, unpadded base64url. `state` is the cookie's SHA-256, so whoever reads a callback URL, such as in a proxy log, cannot build the cookie. Persist only the state's SHA-256, with a 600-second expiry (`now >= expires_at` is expired).
 - Cookie `__Host-cu_state`: `Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`. One pending flow per integration; the newest login wins, and a stale tab never clears a newer cookie.
 - Rust parses the raw `Cookie` header. `read_cookie` trims only space and tab, matches the name byte for byte and refuses a repeated cookie. Browsers keep other whitespace as part of the name, so trimming it would defeat `__Host-`. Adapters and hosts never parse cookies.
-- Compare state in constant time before any lookup. Reject missing or duplicate parameters. An `error` response never reaches token exchange.
+- Compare `state` with the cookie's hash in constant time before any lookup. Reject missing or duplicate parameters. An `error` response never reaches token exchange.
 - Always send S256 PKCE. Whether ClaveÚnica enforces it is a [release gate](#release-gates).
 - Keep queries, cookies and tokens out of logs. Login and callback responses send `Cache-Control: no-store` and `Referrer-Policy: no-referrer`.
 
@@ -81,9 +81,9 @@ All packages share one version. **License: Apache-2.0**, replacing MIT on 2026-1
 
 Exercise these through public APIs, installed packages and the complete hosts:
 
-- **State and PKCE:** independent 43-character states; only the hash is persisted; S256 matches an independent RFC 7636 vector.
+- **State and PKCE:** independent 43-character cookies, whose hash is the state; neither is persisted, and the cookie never appears in a URL; S256 matches an independent RFC 7636 vector.
 - **Cookie names:** every byte before the name except space and tab makes it another cookie, in every binding, adapter and host; unrelated cookies never affect the result.
-- **Binding, expiry and replay:** wrong or duplicate state rejects without consuming the legitimate flow; expiry is exact; racing workers cause at most one exchange and one session; a failed commit causes zero provider calls.
+- **Binding, expiry and replay:** wrong or duplicate state, or a cookie built from the URL, rejects without consuming the legitimate flow; expiry is exact; racing workers cause at most one exchange and one session; a failed commit causes zero provider calls.
 - **Wire and transport:** exact methods, fields and encoding; redirects, error statuses, malformed or oversized bodies and timeouts yield no identity and forward no credentials.
 - **Identity:** `sub` differs from RUN; check digits, number formats and Unicode names.
 - **Logout:** follows the outcome table; storage failure never reports success.

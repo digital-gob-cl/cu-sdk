@@ -245,32 +245,33 @@ def begin(consumer, client):
     params = urllib.parse.parse_qs(urllib.parse.urlsplit(login["url"]).query)
     state = params["state"][0]
     record = json.loads(login["record"])
-    assert len(state) == len(record["verifier"]) == 43
-    assert state != record["verifier"]
-    assert state not in login["record"]
+    prefix, attributes = "__Host-cu_state=", "; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"
+    assert login["cookie"].startswith(prefix) and login["cookie"].endswith(attributes)
+    secret = login["cookie"].removeprefix(prefix).removesuffix(attributes)
+    assert len(secret) == len(state) == len(record["verifier"]) == 43
+    assert len({secret, state, record["verifier"]}) == 3
+    assert state == digest(secret) and secret not in login["url"]
+    assert state not in login["record"] and secret not in login["record"]
     assert record["state_hash"] == login["key"] == digest(state)
     assert digest(record["verifier"]) == params["code_challenge"][0]
     assert record["expires_at"] == record["created_at"] + 600 == login["expiry"]
-    assert (
-        login["cookie"]
-        == f"__Host-cu_state={state}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=600"
-    )
-    for sensitive in (state, record["verifier"], SECRET):
+    for sensitive in (secret, state, record["verifier"], SECRET):
         assert sensitive not in login["implicit"]
-    return login, state
+    return login, state, secret
 
 
 def bound(consumer, provider, client, mode="ok"):
-    login, state = begin(consumer, client)
+    login, state, secret = begin(consumer, client)
     code = provider.register(login["url"], mode)
     callback = consumer.call(
         "bind",
         client=client,
         query=urllib.parse.urlencode(dict(state=state, code=code)),
-        cookie="__Host-cu_state=" + state,
+        cookie="__Host-cu_state=" + secret,
     )
     assert callback["key"] == login["key"]
-    assert state not in callback["implicit"] and code not in callback["implicit"]
+    for sensitive in (secret, state, code):
+        assert sensitive not in callback["implicit"]
     return login, callback["callback"], code
 
 
@@ -430,21 +431,23 @@ def check(consumer, provider=None):
         ("__Host-cu_state_2=VALUE", None),
     ):
         assert consumer.call("cookie", header=header) == {"value": value}, header
-    first, state = begin(consumer, client)
-    second, other = begin(consumer, client)
+    first, state, secret = begin(consumer, client)
+    second, other, other_secret = begin(consumer, client)
     assert state != other and first["key"] != second["key"]
     assert json.loads(first["record"])["verifier"] != json.loads(second["record"])["verifier"]
     for query, cookie, error in (
-        ("code=x", state, "InvalidState"),
-        (f"state={state}&code=x", other, "InvalidState"),
+        ("code=x", secret, "InvalidState"),
+        (f"state={state}&code=x", other_secret, "InvalidState"),
         (f"state={state}&code=x", "", "InvalidState"),
-        (f"state={state}&state={state}&code=x", state, "InvalidCallback"),
-        (f"state={state}&code=x&code=y", state, "InvalidCallback"),
-        (f"state={state}&error=x&error=y", state, "InvalidCallback"),
-        (f"state={state}&code=%GG", state, "InvalidCallback"),
-        (f"state={state}&code=%ff", state, "InvalidCallback"),
-        (f"state={state}", state, "InvalidCallback"),
-        ("x" * 8193, state, "InvalidCallback"),
+        (f"state={state}&code=x", state, "InvalidState"),
+        (f"state={secret}&code=x", secret, "InvalidState"),
+        (f"state={state}&state={state}&code=x", secret, "InvalidCallback"),
+        (f"state={state}&code=x&code=y", secret, "InvalidCallback"),
+        (f"state={state}&error=x&error=y", secret, "InvalidCallback"),
+        (f"state={state}&code=%GG", secret, "InvalidCallback"),
+        (f"state={state}&code=%ff", secret, "InvalidCallback"),
+        (f"state={state}", secret, "InvalidCallback"),
+        ("x" * 8193, secret, "InvalidCallback"),
     ):
         assert (
             consumer.call(
@@ -456,7 +459,7 @@ def check(consumer, provider=None):
         "bind",
         client=client,
         query=f"state={state}&code=never-exchange&error=access_denied",
-        cookie="__Host-cu_state=" + state,
+        cookie="__Host-cu_state=" + secret,
     )
     result = consumer.call(
         "complete", client=client, callback=denied["callback"], record=first["record"]
@@ -492,13 +495,13 @@ def check(consumer, provider=None):
             )
     for delta in (599, 600, 601):
         later = new(consumer, provider, time=1700000000 + delta)["client"]
-        login, state = begin(consumer, client)
+        login, state, secret = begin(consumer, client)
         code = provider.register(login["url"])
         callback = consumer.call(
             "bind",
             client=later,
             query=f"state={state}&code={code}",
-            cookie="__Host-cu_state=" + state,
+            cookie="__Host-cu_state=" + secret,
         )["callback"]
         result = consumer.call("complete", client=later, callback=callback, record=login["record"])
         assert (

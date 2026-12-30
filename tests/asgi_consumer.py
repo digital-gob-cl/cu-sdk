@@ -153,6 +153,7 @@ async def exercise(database, provider):
         (query, [(b"cookie", state_cookie), (b"cookie", state_cookie)]),
         (query, [(b"cookie", b"a=1; \xa0" + state_cookie)]),
         (query, [(b"cookie", b"a=1; \x85" + state_cookie)]),
+        (query, [(b"cookie", state_cookie.split(b"=", 1)[0] + b"=" + state.encode())]),
         (query, []),
     ):
         refused = await call(auth.callback, query=raw, headers=cookies)
@@ -211,7 +212,14 @@ async def exercise(database, provider):
         assert provider.flows[code]["token"] == provider.flows[code]["userinfo"] == 1
         assert not provider.violations
     output = json.dumps(events)
-    for value in (SECRET, state, "PRIVATE_CONTEXT_A", "LOGGER_SECRET_SENTINEL", "12345678-5"):
+    for value in (
+        SECRET,
+        state,
+        state_cookie.split(b"=", 1)[1].decode(),
+        "PRIVATE_CONTEXT_A",
+        "LOGGER_SECRET_SENTINEL",
+        "12345678-5",
+    ):
         assert value not in output
     assert len({e["request_id"] for e in events}) == len(events)
     print(

@@ -256,8 +256,9 @@ class Checks:
         response = self.request(self.app.login(context, allow=allow))
         check(response.status == 303, "login must redirect after insertion")
         state_cookie = cookie(response, self.app.state_cookie, flow=True)
-        state = state_cookie.split("=", 1)[1]
-        check(re.fullmatch(r"[A-Za-z0-9_-]{43}", state), "invalid random state encoding")
+        secret = state_cookie.split("=", 1)[1]
+        check(re.fullmatch(r"[A-Za-z0-9_-]{43}", secret), "invalid flow cookie encoding")
+        state = digest(secret)
         check(state not in self.states, "state reused across login starts")
         self.states.add(state)
         if self.durable:
@@ -269,7 +270,10 @@ class Checks:
                 0 < pending.expires_at - int(time.time()) <= 600,
                 "pending expiry outside SDK lifetime",
             )
-            check(state not in pending.record, "raw state persisted")
+            check(
+                state not in pending.record and secret not in pending.record,
+                "raw state or flow cookie persisted",
+            )
             self.sensitive.add(pending.record)
         authorization = response.headers.get("Location", "")
         check(
@@ -278,12 +282,13 @@ class Checks:
         )
         code = self.provider.register(authorization, mode)
         params = self.provider.flows[code]["params"]
-        check(params["state"] == state, "authorization state differs from cookie")
+        check(params["state"] == state, "authorization state is not the flow cookie's hash")
+        check(secret not in authorization, "flow cookie exposed in the authorization URL")
         check(
             params["redirect_uri"] == self.app.origins[0] + self.app.callback_path,
             "fixture callback differs from configured callback",
         )
-        self.sensitive.update((state, code, context))
+        self.sensitive.update((secret, state, code, context))
         callback = Request(
             self.app.callback_path + "?" + urlencode({"state": state, "code": code}),
             headers={"Cookie": state_cookie},
@@ -399,9 +404,11 @@ def binding(c):
     for prefix in LOOKALIKES:
         check(c.app.session(prefix + session) is None, "look-alike session cookie accepted")
     original, code, key = c.flow()
+    state = parse_qs(urlsplit(original.path).query)["state"][0]
     newer, _, newer_key = c.flow("PRIVATE_NEWER_CONTEXT")
     for request in (
         replace(original, headers={}),
+        replace(original, headers={"Cookie": f"{c.app.state_cookie}={state}"}),
         replace(original, headers=newer.headers),
         replace(
             original,

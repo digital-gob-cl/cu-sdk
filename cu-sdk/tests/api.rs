@@ -30,16 +30,20 @@ async fn production_api_binds_denial_without_contacting_the_provider() {
             .into_owned();
         assert_eq!(state.len(), 43);
         assert!(states.insert(state.clone()));
-        assert!(!login.server_record().contains(&state));
-        assert!(!format!("{login:?}").contains(&state));
+        let cookie = login.set_cookie().split(';').next().unwrap();
+        let browser_secret = cookie.strip_prefix("__Host-cu_state=").unwrap();
+        assert_ne!(browser_secret, state);
+        for secret in [browser_secret, &state] {
+            assert!(!login.server_record().contains(secret));
+            assert!(!format!("{login:?}").contains(secret));
+        }
+        assert!(!login.authorization_url().contains(browser_secret));
+        let forged = format!("__Host-cu_state={state}");
         assert!(matches!(
-            client.bind_callback_from_cookies(
-                &format!("state={state}&code=x"),
-                [b"__Host-cu_state=wrong".as_slice()]
-            ),
+            client
+                .bind_callback_from_cookies(&format!("state={state}&code=x"), [forged.as_bytes()]),
             Err(Error::InvalidState)
         ));
-        let cookie = format!("__Host-cu_state={state}");
         let bound = client
             .bind_callback_from_cookies(
                 &format!("state={state}&error=access_denied&code=never-exchanged"),

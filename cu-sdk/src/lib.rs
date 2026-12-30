@@ -347,7 +347,10 @@ impl Client {
 
     /// Start a login. Commit the server record before sending the cookie and redirect.
     pub fn begin_login(&self) -> Result<Login, Error> {
-        let state = SecretString::new(random()?);
+        // Only the cookie holds this secret. The URL carries its hash, so reading the URL
+        // is not enough to finish the login in another browser.
+        let browser_secret = SecretString::new(random()?);
+        let state = SecretString::new(digest(browser_secret.expose_secret().as_bytes()));
         let verifier = random()?;
         let created_at = self.clock()?;
         let expires_at = created_at
@@ -382,7 +385,7 @@ impl Client {
         );
         Ok(Login {
             authorization_url: url.into(),
-            set_cookie: self.cookie(state.expose_secret(), 600),
+            set_cookie: self.cookie(browser_secret.expose_secret(), 600),
             storage_key,
             expires_at,
             record,
@@ -408,7 +411,7 @@ impl Client {
         query: &str,
         cookie_headers: impl IntoIterator<Item = &'a [u8]>,
     ) -> Result<Callback, Error> {
-        let state_cookie =
+        let browser_secret =
             read_cookie(cookie_headers, &self.config.cookie_name).unwrap_or_default();
         if query.len() > 8192 {
             return Err(Error::InvalidCallback);
@@ -440,8 +443,12 @@ impl Client {
         }
         let state = state.ok_or(Error::InvalidState)?;
         if !state_valid(&state)
-            || !state_valid(state_cookie)
-            || !bool::from(state.as_bytes().ct_eq(state_cookie.as_bytes()))
+            || !state_valid(browser_secret)
+            || !bool::from(
+                state
+                    .as_bytes()
+                    .ct_eq(digest(browser_secret.as_bytes()).as_bytes()),
+            )
         {
             return Err(Error::InvalidState);
         }

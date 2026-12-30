@@ -78,7 +78,9 @@ async fn binding_capacity_and_cancel_preserve_the_pending_flow() {
         .next()
         .unwrap()
         .to_owned();
-    let state = cookie.split_once('=').unwrap().1;
+    let location = login.headers()[header::LOCATION].to_str().unwrap();
+    let (_, state) = location.split_once("&state=").unwrap();
+    let state = state.split('&').next().unwrap();
     let uri = format!("/callback?state={state}&error=access_denied");
     let callback = || {
         Request::builder()

@@ -42,13 +42,14 @@ def exercise(kind, language):
         assert response["status"] == 303 and len(response["cookies"]) == 1
         event(response, "cu.login.started")
         cookie = response["cookies"][0].split(";", 1)[0]
-        state = cookie.split("=", 1)[1]
+        location = urllib.parse.urlsplit(response["headers"]["location"])
+        state = urllib.parse.parse_qs(location.query)["state"][0]
         assert cookie.startswith("__Host-consumer_flow=")
         row = db.execute(
             "SELECT record, context FROM pending WHERE key = ?", (digest(state),)
         ).fetchone()
         assert row and row[1] == tag, "redirect before committed insert/context"
-        sensitive.update((state, json.loads(row[0])["verifier"]))
+        sensitive.update((state, cookie.split("=", 1)[1], json.loads(row[0])["verifier"]))
         code = provider.register(response["headers"]["location"], mode) if provider else "unused"
         sensitive.add(code)
         return (
@@ -127,7 +128,7 @@ def exercise(kind, language):
         pending, code, state = flow("PRIVATE_CONTEXT", "slow")
         for headers, extra in (
             ({}, ""),
-            ({"cookie": "__Host-cu_state=" + state}, ""),
+            ({"cookie": "__Host-consumer_flow=" + state}, ""),
             ({"cookie": pending["headers"]["cookie"] + "; " + pending["headers"]["cookie"]}, ""),
             ({"cookie": "a=1; \u00a0" + pending["headers"]["cookie"]}, ""),
             (pending["headers"], "&state=" + state),

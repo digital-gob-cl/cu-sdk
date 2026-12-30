@@ -169,8 +169,8 @@ def flow(workers, provider, mode="ok"):
     workers.expect_log(headers, "cu.login.started")
     cookie = headers["Set-Cookie"].split(";", 1)[0]
     code = provider.register(headers["Location"], mode)
-    state = cookie.split("=", 1)[1]
-    workers.sensitive.update((code, state))
+    state = provider.flows[code]["params"]["state"]
+    workers.sensitive.update((code, state, cookie.split("=", 1)[1]))
     path = "/auth/callback?" + urllib.parse.urlencode(dict(code=code, state=state))
     return cookie, path, code, state
 
@@ -209,7 +209,7 @@ def exercise(language):
         assert state not in saved
         workers.sensitive.add(json.loads(saved)["verifier"])
         lookalike = "a=1; \u00a0"
-        for wrong in ("", "__Host-cu_state=wrong", cookie + "; " + cookie, lookalike + cookie):
+        for wrong in ("", "__Host-cu_state=" + state, cookie + "; " + cookie, lookalike + cookie):
             status, headers, _ = request(workers.ports[0], path, wrong)
             assert status == 403 and headers.get("Set-Cookie") is None
             workers.expect_log(headers, "cu.login.failed", "InvalidState")
