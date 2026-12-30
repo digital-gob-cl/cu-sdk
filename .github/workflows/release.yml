@@ -17,11 +17,14 @@ jobs:
         run: |
           version="${GITHUB_REF_NAME#v}"
           cargo metadata --no-deps --format-version 1 --locked \
-            | jq -e --arg v "$version" '[.packages[] | select(.name == "cu-common" or .name == "cu-sdk") | .version] | length == 2 and all(. == $v)'
+            | jq -e --arg v "$version" '[.packages[] | select(.name == "cu-common" or .name == "cu-sdk" or .name == "cu-axum") | .version] | length == 3 and all(. == $v)'
           grep -qx "version = \"$version\"" sdk-uniffi/pyproject.toml
           grep -qx "version = \"$version\"" adapters/asgi/pyproject.toml
+          grep -qxF "dependencies = [\"claveunica-sdk==$version\"]" adapters/asgi/pyproject.toml
           grep -qx "version = \"$version\"" adapters/alias/pyproject.toml
           grep -qxF "dependencies = [\"claveunica-sdk==$version\"]" adapters/alias/pyproject.toml
+          jq -e --arg v "$version" '.version == $v' sdk-js/package.json
+          jq -e --arg v "$version" '.version == $v' web/package.json
 
   ci:
     needs: version
