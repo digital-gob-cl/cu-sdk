@@ -4,6 +4,11 @@ import { configuration, fromEnvironment, startupFailure } from "./host.js";
 
 export function serve(handle, port) {
   return createServer(async (incoming, outgoing) => {
+    // Request throws on TRACE. Node answers CONNECT itself.
+    if (incoming.method === "TRACE") {
+      outgoing.writeHead(405, { Allow: "GET, POST" }).end();
+      return;
+    }
     try {
       // new URL(target, base) reads "//x" as a host and "\" as "/". Keep the path as
       // text so routing sees what the proxy matched, and keep the query raw for the SDK.
@@ -18,13 +23,14 @@ export function serve(handle, port) {
           : {}),
       });
       const response = await handle(request);
+      const body = Buffer.from(await response.arrayBuffer());
       outgoing.writeHead(response.status, {
         ...Object.fromEntries(response.headers),
         // An unread body pauses the socket; close it instead of leaving it stuck.
         ...(incoming.complete ? {} : { connection: "close" }),
         "set-cookie": response.headers.getSetCookie(),
       });
-      outgoing.end(Buffer.from(await response.arrayBuffer()));
+      outgoing.end(body);
     } catch {
       outgoing.writeHead(503);
       outgoing.end();

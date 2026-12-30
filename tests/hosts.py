@@ -239,6 +239,7 @@ def exercise(language):
                 "default-src 'none'"
             )
             workers.expect_log(headers, event, "RequestRejected")
+        assert request(workers.ports[0], "/", method="TRACE")[0] in (404, 405)
         status, headers, _ = request(
             workers.ports[0], "/auth/logout", method="POST", body=b"\xff", origin=workers.origin
         )
