@@ -227,6 +227,9 @@ def exercise(language):
     provider.on_token = deletion_committed
     db = sqlite3.connect(database)
     try:
+        if os.name != "nt":
+            for file in directory.glob("host.sqlite*"):
+                assert file.stat().st_mode & 0o077 == 0, (language, file.name)
         for method, path, event in (
             ("POST", "/auth/login", "cu.login.failed"),
             ("GET", "/auth/logout", "cu.logout.failed"),

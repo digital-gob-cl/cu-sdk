@@ -158,6 +158,8 @@ def create_app(
 ):
     if profile not in PROFILES or log_level not in LEVELS:
         raise ValueError("Invalid logging configuration")
+    # SQLite gives its -wal and -shm files the permissions of the database.
+    os.close(os.open(database, os.O_CREAT | os.O_WRONLY, 0o600))
     with closing(sqlite3.connect(database)) as db, db:
         db.executescript((EXAMPLES / "schema.sql").read_text())
 

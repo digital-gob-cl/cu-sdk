@@ -565,9 +565,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
     #[cfg(not(cu_test))]
     let client = Client::new(config, secret)?;
+    // SQLite gives its -wal and -shm files the permissions of the database.
+    let mut file = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
+    file.create(true).append(true).open(&settings.database)?;
     let options = SqliteConnectOptions::new()
         .filename(settings.database)
-        .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         .synchronous(SqliteSynchronous::Full)
         .busy_timeout(Duration::from_secs(5));
