@@ -21,6 +21,8 @@ If publication stops, upload only the missing files, and only if their checksums
 
 `claveunica` on PyPI only installs `claveunica-sdk`, so nobody else can publish under the name that Python code imports. It belongs to the same organization as `claveunica-sdk`. Never delete or transfer it.
 
+Versions 0.1.0 to 0.2.0 ask for native packages that this project does not build, and Bun downloads them when a project has no `node_modules`. The account that owns `claveunica-server` holds a `0.0.0-reserved` version of the names that Bun can request: `claveunica-server-` followed by `darwin-universal`, `win32-arm64-msvc`, `freebsd-x64`, `freebsd-arm64`, `android-arm64` and `wasm32-wasi`. Never unpublish or transfer them.
+
 ### Publish from CI
 
 [`release.yml`](../.github/workflows/release.yml) publishes every package.
