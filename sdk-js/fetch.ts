@@ -211,7 +211,9 @@ export function createFetchHandlers<Context>(
         try {
           identity = await client.completeLogin(callback, flow.record);
         } catch (error) {
-          code = isSdkError(error) ? error.code : "HostUnavailable";
+          // Anything else is a host contract violation, such as a missing record.
+          if (!isSdkError(error)) throw error;
+          code = error.code;
           return providerLogout();
         }
         const result = await onAuthenticated(identity, request, flow.context);

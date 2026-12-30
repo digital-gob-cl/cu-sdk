@@ -296,7 +296,7 @@ def exercise(kind, language):
                 assert provider.flows[code]["token"] == (
                     0 if mode in ("denial", "expired", "take-failure") else 1
                 )
-            for tag in ("malformed-kind", "malformed-cookies", "cookie-hole"):
+            for tag in ("missing-record", "malformed-kind", "malformed-cookies", "cookie-hole"):
                 pending, code, _ = flow(tag)
                 response = request(**pending)
                 assert (
@@ -305,7 +305,7 @@ def exercise(kind, language):
                     and "location" not in response["headers"]
                 ), tag
                 event(response, "cu.login.failed", "HostUnavailable")
-                assert provider.flows[code]["token"] == 1
+                assert provider.flows[code]["token"] == (0 if tag == "missing-record" else 1)
             first, _, _ = flow("first", "slow")
             second, second_code, second_state = flow("second")
             results = consumers[0].call("race", requests=[first, second])["responses"]
