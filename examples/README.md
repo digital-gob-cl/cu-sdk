@@ -160,7 +160,8 @@ location /auth/login { limit_req zone=login burst=5 nodelay; proxy_pass http://1
 location / { proxy_pass http://127.0.0.1:3000/; }
 ```
 
-A limit per client does not stop an attacker with many addresses.
+- **Keep the final path in both `proxy_pass` lines.** Without it, nginx forwards the path as the client wrote it, and Node.js or Bun may read another spelling as `/auth/login`.
+- A limit per client does not stop an attacker with many addresses.
 
 ### Keep callback addresses out of proxy logs
 
