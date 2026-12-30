@@ -43,6 +43,10 @@ def export(runtime, destination, candidates):
     (destination / ".gitignore").write_text(
         "target/\nnode_modules/\n.venv/\n__pycache__/\n*.sqlite*\n.env\n"
     )
+    # The image must not contain the test packages, the profile's database or its secrets.
+    (destination / ".dockerignore").write_text(
+        ".git\ntests/\ntarget/\n**/node_modules\n**/.venv\n**/__pycache__\n**/*.sqlite*\n**/.env\n"
+    )
     if runtime == "rust":
         for crate in ("cu-common", "cu-sdk", "cu-axum", "examples/rust"):
             for name in ("Cargo.toml", "README.md"):
@@ -124,6 +128,7 @@ packages built for this platform.
 
 - `packages/` holds the production dependencies.
 - `tests/packages/` holds test-only code with a simulated provider. **Leave it out of every deployment.**
+  The `.dockerignore` file already excludes it from Docker images.
 
 Build your deployment image from the application, its assets and the production dependencies.
 
