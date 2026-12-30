@@ -156,11 +156,13 @@ The proxy must limit the same path the application routes. Bun reads `\` as `/` 
 limit_req_zone $binary_remote_addr zone=login:1m rate=5r/s;
 # In your existing server:
 if ($uri ~ "\\\\") { return 400; }
+client_max_body_size 1k;
 location /auth/login { limit_req zone=login burst=5 nodelay; proxy_pass http://127.0.0.1:3000/auth/login; }
 location / { proxy_pass http://127.0.0.1:3000/; }
 ```
 
 - **Keep the final path in both `proxy_pass` lines.** Without it, nginx forwards the path as the client wrote it, and Node.js or Bun may read another spelling as `/auth/login`.
+- **Keep the body limit.** The hosts answer without reading large bodies. With several hosts behind it, nginx counts those closed connections as failures and answers 502 to other people. The limit covers the whole server. Raise it only in the locations that receive larger bodies.
 - A limit per client does not stop an attacker with many addresses.
 
 ### Keep callback addresses out of proxy logs
