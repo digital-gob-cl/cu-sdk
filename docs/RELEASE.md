@@ -7,7 +7,7 @@ Every package shares one version. A release needs the maintainer's approval and 
 [CI](../.github/workflows/ci.yml) tests the seven native targets and then assembles the candidate. To assemble one by hand:
 
 1. On each target, run `python tests/verify.py --release`. Keep **only** `js`, `wheels` and the `claveunica-asgi` wheel in `adapters`, all under `target/proof/prod`. Never ship `target/instrumented` or `target/proof/test`.
-2. Collect the seven `.node` files and `index.d.ts` in `dist/native`, then run `python tools/package.py dist/native`. It creates the npm packages and their SHA-256 sums, and fails if a target is missing or the loader names a package that is not published.
+2. Collect the seven `.node` files and `index.d.ts` in `dist/native`, then run `python tools/package.py dist/native`. It creates `dist/npm` with the npm packages and their SHA-256 sums. It fails if `dist/npm` exists, a target is missing, a binary contains the test API or the loader names a package that is not published.
 3. From a clean, reviewed commit, run `cargo package -p cu-common -p cu-sdk -p cu-axum` and `maturin sdist --manifest-path sdk-uniffi/Cargo.toml --out dist`. Build the `claveunica` alias with `pip wheel --no-deps ./adapters/alias --wheel-dir dist`.
 4. Keep the commit ID, lockfiles, dependency licenses, CI logs and checksums. Check registry ownership and the release gates before you ask for approval.
 
