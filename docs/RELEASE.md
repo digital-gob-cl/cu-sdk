@@ -17,6 +17,10 @@ Publish dependencies first: `cu-common` before `cu-sdk` before `cu-axum`, native
 
 If publication stops, upload only the missing files, and only if their checksums match the candidate. Never replace a published version. A faulty release needs a new version, and approval to deprecate or yank the old one.
 
+### Keep the reserved names
+
+`claveunica` on PyPI only installs `claveunica-sdk`, so nobody else can publish under the name that Python code imports. It belongs to the same organization as `claveunica-sdk`. Never delete or transfer it.
+
 ### Publish from CI
 
 [`release.yml`](../.github/workflows/release.yml) publishes every package.
