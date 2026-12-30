@@ -1,7 +1,15 @@
 import { configuration, fromEnvironment, startupFailure } from "./host.js";
 
 export function serve(handle, port) {
-  return Bun.serve({ hostname: "127.0.0.1", port, fetch: handle });
+  return Bun.serve({
+    hostname: "127.0.0.1",
+    port,
+    // Bun builds request.url from the Host header, so an invalid one gives an invalid URL.
+    fetch: (request) =>
+      URL.canParse(request.url)
+        ? handle(request)
+        : new Response(null, { status: 400 }),
+  });
 }
 
 if (import.meta.main) {

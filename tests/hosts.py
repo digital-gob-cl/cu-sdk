@@ -301,6 +301,13 @@ def exercise(language):
         for path in ("//x/auth/login", "/auth\\login", "/x\\..\\auth/login"):
             if language != "bun" or path.startswith("//"):
                 assert request(workers.ports[0], path)[0] == 404, (language, path)
+        if language == "bun":
+            for host in ("a b", "[", "x:99999"):
+                connection = http.client.HTTPConnection("127.0.0.1", workers.ports[0], timeout=3)
+                connection.request("GET", "/INVALID_HOST_PATH_SENTINEL", headers={"Host": host})
+                assert connection.getresponse().status == 400, host
+                connection.close()
+            workers.sensitive.add("INVALID_HOST_PATH_SENTINEL")
         # Node pauses the connection of an unread upload; the next request on it must not wait.
         if language == "node":
             connection = http.client.HTTPConnection("127.0.0.1", workers.ports[0], timeout=3)
