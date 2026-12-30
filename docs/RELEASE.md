@@ -8,12 +8,12 @@ Every package shares one version. A release needs the maintainer's approval and 
 
 1. On each target, run `python tests/verify.py --release`. Keep **only** `js`, `wheels` and the `claveunica-asgi` wheel in `adapters`, all under `target/proof/prod`. Never ship `target/instrumented` or `target/proof/test`.
 2. Collect the seven `.node` files, `binding.cjs` and `index.d.ts` in `dist/native`, then run `python tools/package.py dist/native`. It creates the npm packages and their SHA-256 sums, and fails if a target is missing.
-3. From a clean, reviewed commit, run `cargo package -p cu-common -p cu-sdk -p cu-axum` and `maturin sdist --manifest-path sdk-uniffi/Cargo.toml --out dist`.
+3. From a clean, reviewed commit, run `cargo package -p cu-common -p cu-sdk -p cu-axum` and `maturin sdist --manifest-path sdk-uniffi/Cargo.toml --out dist`. Build the `claveunica` alias with `pip wheel --no-deps ./adapters/alias --wheel-dir dist`.
 4. Keep the commit ID, lockfiles, dependency licenses, CI logs and checksums. Check registry ownership and the release gates before you ask for approval.
 
 ## Publish
 
-Publish dependencies first: `cu-common` before `cu-sdk` before `cu-axum`, native npm packages before `claveunica-server`, and `claveunica-sdk` before `claveunica-asgi`.
+Publish dependencies first: `cu-common` before `cu-sdk` before `cu-axum`, native npm packages before `claveunica-server`, and `claveunica-sdk` before `claveunica-asgi` and the [`claveunica` alias](../adapters/alias/pyproject.toml).
 
 If publication stops, upload only the missing files, and only if their checksums match the candidate. Never replace a published version. A faulty release needs a new version, and approval to deprecate or yank the old one.
 
@@ -24,7 +24,7 @@ If publication stops, upload only the missing files, and only if their checksums
 **One-time setup**
 
 1. In the GitHub repository, create the `release` environment under Settings → Environments. Add the maintainers as required reviewers and limit deployments to `v*` tags.
-2. On PyPI, add a pending trusted publisher in the organization for `claveunica-sdk` and for `claveunica-asgi`: repository `digital-gob-cl/cu-sdk`, workflow `release.yml`, environment `release`.
+2. On PyPI, add a pending trusted publisher in the organization for `claveunica-sdk` and for `claveunica-asgi`: repository `digital-gob-cl/cu-sdk`, workflow `release.yml`, environment `release`. For `claveunica`, which already exists, add the same publisher in the project's settings.
 3. For the first crates.io release, add a `CARGO_REGISTRY_TOKEN` secret to the `release` environment, scoped to `publish-new` and `publish-update`. Once the three crates exist, configure trusted publishing for each with the same repository, workflow and environment, then delete the secret.
 4. On npm, configure trusted publishing in the same way for `claveunica-server`, `claveunica-web` and each name in `claveunica-server`'s `optionalDependencies`.
    - npm configures only existing packages. Publish a missing name by hand first, from the account that owns `claveunica-server`.

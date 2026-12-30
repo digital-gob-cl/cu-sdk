@@ -17,6 +17,7 @@ The behavior comes from an existing internal digital-gob-cl application and the 
 | `cu-sdk-uniffi` → `claveunica-sdk` | Python bindings generated from the public `cu-sdk` API. |
 | `cu-sdk-js` → `claveunica-server` | NAPI-RS adapter for Bun and Node.js. No OAuth logic in TypeScript. |
 | `cu-axum`, `claveunica-asgi`, `claveunica-server/fetch` | Optional HTTP handlers; application hooks own storage, sessions and policy. |
+| `adapters/alias` → `claveunica` | PyPI alias without code; installs the same version of `claveunica-sdk`. |
 | `web/` → `claveunica-web` | Official button assets and a same-origin browser helper. |
 
 One Cargo workspace and lockfile. Consumers do not install the binding crates. Add no shared crate until a consumer needs one.

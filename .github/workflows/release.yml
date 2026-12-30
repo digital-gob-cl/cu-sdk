@@ -20,6 +20,8 @@ jobs:
             | jq -e --arg v "$version" '[.packages[] | select(.name == "cu-common" or .name == "cu-sdk") | .version] | length == 2 and all(. == $v)'
           grep -qx "version = \"$version\"" sdk-uniffi/pyproject.toml
           grep -qx "version = \"$version\"" adapters/asgi/pyproject.toml
+          grep -qx "version = \"$version\"" adapters/alias/pyproject.toml
+          grep -qxF "dependencies = [\"claveunica-sdk==$version\"]" adapters/alias/pyproject.toml
 
   ci:
     needs: version
@@ -56,11 +58,13 @@ jobs:
           name: release-candidate
           path: dist
       - run: |
-          mkdir -p pypi/sdk pypi/asgi
+          mkdir -p pypi/sdk pypi/asgi pypi/alias
           mv dist/wheels/claveunica_sdk-* pypi/sdk/
           mv dist/wheels/claveunica_asgi-* pypi/asgi/
+          mv dist/wheels/claveunica-* pypi/alias/
           ls -l pypi/*
-      # claveunica-asgi depends on claveunica-sdk, so the SDK goes first.
+      # claveunica-asgi and the claveunica alias depend on claveunica-sdk, so the SDK goes first.
+      # The alias goes last so that its failure cannot block the other packages.
       # skip-existing lets a rerun finish a partial release with the same files.
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
@@ -69,6 +73,10 @@ jobs:
       - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
         with:
           packages-dir: pypi/asgi
+          skip-existing: true
+      - uses: pypa/gh-action-pypi-publish@7245906fb61fa33a13554f9d5fb856fe61758086 # v1.14.3
+        with:
+          packages-dir: pypi/alias
           skip-existing: true
 
   npm:
