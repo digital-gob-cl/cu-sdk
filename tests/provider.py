@@ -189,6 +189,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             if mode == "token-json":
                 return self.reply(200, b"{broken:" + SECRET.encode())
             token = "SYNTHETIC_TOKEN_" + secrets.token_urlsafe(20)
+            if mode == "token-space":
+                token += " x"
             with self.server.lock:
                 self.server.tokens[token] = flow
             return self.reply(

@@ -17,6 +17,7 @@
     {"name": "token-json", "error": "InvalidResponse"},
     {"name": "userinfo-json", "error": "InvalidResponse"},
     {"name": "empty-token", "error": "InvalidResponse"},
+    {"name": "token-space", "error": "InvalidResponse"},
     {"name": "non-bearer", "error": "InvalidResponse"},
     {"name": "invalid-grant", "error": "CodeRejected"},
     {"name": "invalid-client", "error": "InvalidClient"},

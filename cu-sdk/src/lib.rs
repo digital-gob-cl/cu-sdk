@@ -541,7 +541,10 @@ impl Client {
             token_type: String,
         }
         let token: Token = serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)?;
-        if token.access_token.is_empty() || !token.token_type.eq_ignore_ascii_case("bearer") {
+        if token.access_token.is_empty()
+            || !token.access_token.bytes().all(|b| b.is_ascii_graphic())
+            || !token.token_type.eq_ignore_ascii_case("bearer")
+        {
             return Err(Error::InvalidResponse);
         }
         let (status, body) = self
