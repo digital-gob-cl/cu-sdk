@@ -138,6 +138,10 @@ const headers = {
     "default-src 'self'; frame-ancestors 'none'; form-action 'self'; base-uri 'none'",
   "X-Content-Type-Options": "nosniff",
 };
+const SESSION_SECONDS = 3600;
+// The browser keeps the cookie after the session ends. A cookie without an active session
+// shows that someone left without logging out, so ClaveÚnica may still be open for them.
+const COOKIE_SECONDS = 86400;
 const cookie = (value, age) =>
   `__Host-cu_session=${value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=${age}`;
 
@@ -182,6 +186,11 @@ export function createHost({
       throw error;
     }
   };
+  const activeSession = (value) =>
+    prepare("SELECT * FROM sessions WHERE key = ? AND expires_at > ?").get(
+      digest(value),
+      now(),
+    );
   const auth = createFetchHandlers({
     client,
     maxConcurrentCallbacks: 32,
@@ -224,10 +233,10 @@ export function createHost({
           digest(session),
           JSON.stringify(identity),
           random(),
-          now() + 3600,
+          now() + SESSION_SECONDS,
         );
       });
-      return { kind: "session", cookies: [cookie(session, 3600)] };
+      return { kind: "session", cookies: [cookie(session, COOKIE_SECONDS)] };
     },
     async onLogout(request) {
       if (
@@ -247,8 +256,11 @@ export function createHost({
       const supplied = new URLSearchParams(
         Buffer.concat(chunks).toString("utf8"),
       ).getAll("csrf");
-      const key = digest(getCookie(request, "__Host-cu_session"));
-      const session = prepare("SELECT * FROM sessions WHERE key = ?").get(key);
+      const value = getCookie(request, "__Host-cu_session");
+      const session = activeSession(value);
+      // The local session has ended. CSRF has nothing left to protect.
+      if (value && !session)
+        return { kind: "logged-out", cookies: [cookie("", 0)] };
       if (
         !session ||
         supplied.length !== 1 ||
@@ -256,7 +268,9 @@ export function createHost({
         !timingSafeEqual(Buffer.from(supplied[0]), Buffer.from(session.csrf))
       )
         return { kind: "rejected", status: 403 };
-      transaction(() => prepare("DELETE FROM sessions WHERE key = ?").run(key));
+      transaction(() =>
+        prepare("DELETE FROM sessions WHERE key = ?").run(digest(value)),
+      );
       return { kind: "logged-out", cookies: [cookie("", 0)] };
     },
     onEvent: (event) => writeEvent(profile, logLevel, event),
@@ -268,10 +282,12 @@ export function createHost({
       "/auth/callback": auth.callback,
       "/auth/logout": auth.logout,
     }[url.pathname];
-    if (authHandler) return authHandler(request);
+    if (authHandler && url.pathname !== "/auth/login")
+      return authHandler(request);
     const started = performance.now();
     const requestId = random();
     let status = 503;
+    let delegated = false;
     const respond = (body, result = 200, extra = {}) => {
       status = result;
       return new Response(body, {
@@ -308,19 +324,18 @@ export function createHost({
         );
       }
       const sessionValue = getCookie(request, "__Host-cu_session");
-      const session = prepare("SELECT * FROM sessions WHERE key = ?").get(
-        digest(sessionValue),
-      );
-      if (session && session.expires_at <= now()) {
-        transaction(() =>
-          prepare("DELETE FROM sessions WHERE key = ?").run(
-            digest(sessionValue),
-          ),
-        );
-        if (url.pathname === "/")
-          return redirect(client.logoutUrl(), [cookie("", 0)]);
+      const active = activeSession(sessionValue);
+      if (
+        request.method === "GET" &&
+        ["/", "/auth/login"].includes(url.pathname) &&
+        sessionValue &&
+        !active
+      )
+        return redirect(client.logoutUrl(), [cookie("", 0)]);
+      if (authHandler) {
+        delegated = true;
+        return authHandler(request);
       }
-      const active = session && session.expires_at > now() ? session : null;
       if (request.method === "GET" && url.pathname === "/auth/session")
         return respond(active ? active.identity : "null", active ? 200 : 401, {
           "Content-Type": "application/json",
@@ -341,7 +356,7 @@ export function createHost({
         503,
       );
     } finally {
-      logRequest(profile, logLevel, status, requestId, started);
+      if (!delegated) logRequest(profile, logLevel, status, requestId, started);
     }
   };
 }

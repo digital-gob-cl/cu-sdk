@@ -175,6 +175,27 @@ def flow(workers, provider, mode="ok"):
     return cookie, path, code, state
 
 
+def check_ended_session(workers, provider, db, session):
+    logout = provider.origin + "/api/v1/accounts/app/logout"
+    flows = db.execute("SELECT count(*) FROM flows").fetchone()[0]
+    for path in ("/", "/auth/login"):
+        status, headers, _ = request(workers.ports[0], path, session)
+        assert status == 303 and headers["Location"].startswith(logout), path
+        (cleared,) = headers.get_all("Set-Cookie")
+        assert cleared.startswith("__Host-cu_session=;") and "Max-Age=0" in cleared
+        workers.expect_log(headers, "http.request")
+    assert db.execute("SELECT count(*) FROM flows").fetchone()[0] == flows
+    assert request(workers.ports[0], "/auth/session", session)[0] == 401
+    for cookie, origin in ((session, "https://attacker.invalid"), ("", workers.origin)):
+        response = request(workers.ports[0], "/auth/logout", cookie, "POST", "csrf=old", origin)
+        assert response[0] == 403 and response[1].get("Location") is None
+    status, headers, _ = request(
+        workers.ports[0], "/auth/logout", session, "POST", "csrf=old", workers.origin
+    )
+    assert status == 303 and headers["Location"].startswith(logout)
+    workers.expect_log(headers, "cu.logout.succeeded")
+
+
 def commit_failure(db, table):
     db.executescript(f"""
       CREATE TABLE IF NOT EXISTS guard_parent(id INTEGER PRIMARY KEY);
@@ -222,11 +243,13 @@ def exercise(language):
         workers.expect_log(success[0][1], "cu.login.succeeded")
         assert provider.flows[code]["token"] == provider.flows[code]["userinfo"] == 1
         assert db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 1
-        session = next(
-            value.split(";", 1)[0]
+        (session,) = [
+            value
             for value in success[0][1].get_all("Set-Cookie")
             if value.startswith("__Host-cu_session=")
-        )
+        ]
+        assert "Max-Age=86400" in session
+        session = session.split(";", 1)[0]
         assert request(workers.ports[1], "/auth/session", session)[0] == 200
         assert request(workers.ports[1], "/auth/session", "acento=é; " + session)[0] == 200
         assert request(workers.ports[1], "/auth/session", lookalike + session)[0] == 401
@@ -254,6 +277,12 @@ def exercise(language):
         workers.expect_log(headers, "cu.logout.failed", "HostUnavailable")
         assert request(workers.ports[1], "/auth/session", session)[0] == 200
         db.execute("DROP TRIGGER fail_commit")
+        (expiry,) = db.execute("SELECT expires_at FROM sessions").fetchone()
+        assert 3590 < expiry - time.time() <= 3600
+        db.execute("UPDATE sessions SET expires_at = ?", (int(time.time()),))
+        db.commit()
+        check_ended_session(workers, provider, db, session)
+        db.execute("UPDATE sessions SET expires_at = ?", (expiry,))
         db.commit()
         status, headers, _ = request(
             workers.ports[0], "/auth/logout", session, "POST", f"csrf={csrf}", workers.origin
@@ -264,6 +293,7 @@ def exercise(language):
         workers.expect_log(headers, "cu.logout.succeeded")
         assert db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
         assert request(workers.ports[1], "/auth/session", session)[0] == 401
+        check_ended_session(workers, provider, db, session)
         # A proxy limits /auth/login by its path, so no other spelling may start a login. Bun hides
         # the raw target and reads "\\" as "/"; examples/README.md has the proxy refuse it.
         for path in ("//x/auth/login", "/auth\\login", "/x\\..\\auth/login"):

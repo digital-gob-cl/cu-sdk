@@ -135,11 +135,12 @@ Even at `debug`, logs exclude URLs, query strings, headers, bodies, cookies, cod
 - `/auth/callback` validates the raw query and cookie, deletes and **commits** the pending record, then calls the SDK. A denied or failed login logs out of ClaveÚnica. A callback from another browser gets 403 and changes nothing.
 - `/` shows the official login button without scripts, or a signed-in page with the escaped name and a protected logout form. Its `same-origin` referrer policy keeps the Origin header on logout; login routes use `no-referrer`.
 - `/auth/logout` checks the exact origin and the session's CSRF token, and commits the session deletion. Then it redirects to ClaveÚnica's logout with a 303. A failed commit shows an error instead of logging out.
+- `/`, `/auth/login` and the logout button close ClaveÚnica first when the browser sends a session cookie but the session has ended. Otherwise, the next person on a shared computer would enter as the previous one. The logout button then checks only the exact origin, because no local session is left. This also closes ClaveÚnica for a person still using it on another site.
 - `/auth/session` returns the host's identity, or 401. The optional browser helper reads it. Provider tokens never leave Rust.
 
 ### Limits in the examples
 
-- Sessions last one hour.
+- Sessions last one hour, and their cookie lasts a day. After that day, or when the person logged in at another site, the host cannot tell that ClaveÚnica is still open.
 - Each process keeps up to 1,000 pending flows, replacing the oldest, and handles 32 exchanges at once.
 - About 1,000 anonymous logins during one person's round trip to ClaveÚnica (roughly 8 to 33 per second) replace that person's flow. [Rate-limit logins at your proxy](#rate-limit-logins).
 - Add cleanup, limits across workers and your authorization transaction before production.

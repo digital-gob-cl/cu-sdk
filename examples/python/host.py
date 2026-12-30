@@ -26,6 +26,10 @@ EXAMPLES = Path(__file__).resolve().parents[1]
 WEB = EXAMPLES.parent / "web"
 PROFILES = ("development", "qa", "production")
 LEVELS = ("debug", "info", "warn", "error", "off")
+SESSION_SECONDS = 3600
+# The browser keeps the cookie after the session ends. A cookie without an active session
+# shows that someone left without logging out, so ClaveÚnica may still be open for them.
+COOKIE_SECONDS = 86400
 
 
 class SettingError(ValueError):
@@ -128,6 +132,12 @@ def session_cookie(value, age):
     return f"__Host-cu_session={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={age}"
 
 
+def active_session(db, value):
+    return db.execute(
+        "SELECT * FROM sessions WHERE key = ? AND expires_at > ?", (digest(value), int(time.time()))
+    ).fetchone()
+
+
 def page(identity=None, csrf=""):
     content = (
         f'<p class="eyebrow">Sesión activa</p><h1>Hola, {escape(" ".join(identity["nombres"]) or "persona autenticada")}</h1><p>Verificamos tu identidad en el servidor.</p><dl><dt>RUN</dt><dd>{escape(identity["run"])}</dd></dl><form method="post" action="/auth/logout"><input type="hidden" name="csrf" value="{csrf}"><button class="secondary" type="submit">Cerrar sesión</button></form>'
@@ -211,10 +221,15 @@ def create_app(
             )
             db.execute(
                 "INSERT INTO sessions VALUES (?, ?, ?, ?)",
-                (digest(value), json.dumps(identity), secrets.token_urlsafe(32), now + 3600),
+                (
+                    digest(value),
+                    json.dumps(identity),
+                    secrets.token_urlsafe(32),
+                    now + SESSION_SECONDS,
+                ),
             )
             db.commit()
-            return LoginResult("session", (session_cookie(value, 3600),))
+            return LoginResult("session", (session_cookie(value, COOKIE_SECONDS),))
 
         return await asyncio.to_thread(transaction, create)
 
@@ -232,15 +247,18 @@ def create_app(
         supplied = parse_qs(body.decode(), keep_blank_values=True).get("csrf", [])
 
         def invalidate(db):
-            key = digest(request.cookie("__Host-cu_session"))
-            session = db.execute("SELECT * FROM sessions WHERE key = ?", (key,)).fetchone()
+            value = request.cookie("__Host-cu_session")
+            session = active_session(db, value)
+            if value and not session:
+                # The local session has ended. CSRF has nothing left to protect.
+                return LogoutResult("logged-out", (session_cookie("", 0),))
             if (
                 session is None
                 or len(supplied) != 1
                 or not hmac.compare_digest(supplied[0].encode(), session["csrf"].encode())
             ):
                 return LogoutResult("rejected")
-            db.execute("DELETE FROM sessions WHERE key = ?", (key,))
+            db.execute("DELETE FROM sessions WHERE key = ?", (digest(value),))
             db.commit()
             return LogoutResult("logged-out", (session_cookie("", 0),))
 
@@ -277,18 +295,16 @@ def create_app(
             return 200, (EXAMPLES / "example.css").read_bytes(), [("content-type", "text/css")]
 
         def read(db):
-            key = digest(request.cookie("__Host-cu_session"))
-            session = db.execute("SELECT * FROM sessions WHERE key = ?", (key,)).fetchone()
-            if session and session["expires_at"] <= int(time.time()):
-                db.execute("DELETE FROM sessions WHERE key = ?", (key,))
-                db.commit()
-                if path == "/":
-                    return (
-                        303,
-                        "",
-                        [("location", client.logout_url()), ("set-cookie", session_cookie("", 0))],
-                    )
-                session = None
+            value = request.cookie("__Host-cu_session")
+            session = active_session(db, value)
+            if method == "GET" and path in ("/", "/auth/login") and value and not session:
+                return (
+                    303,
+                    "",
+                    [("location", client.logout_url()), ("set-cookie", session_cookie("", 0))],
+                )
+            if path == "/auth/login":
+                return None
             if method == "GET" and path == "/auth/session":
                 return (
                     (200 if session else 401),
@@ -311,17 +327,20 @@ def create_app(
     async def app(scope, receive, send):
         if scope["type"] != "http":
             raise ValueError("HTTP only; disable ASGI lifespan")
-        if scope["path"] in routes:
+        if scope["path"] in routes and scope["path"] != "/auth/login":
             return await routes[scope["path"]](scope, receive, send)
         started, request_id = time.monotonic(), secrets.token_urlsafe(32)
         try:
-            status, body, headers = await asyncio.to_thread(ordinary, Request(scope, receive))
+            answer = await asyncio.to_thread(ordinary, Request(scope, receive))
         except Exception:
-            status, body, headers = (
+            answer = (
                 503,
                 "El servicio no está disponible. Inténtalo de nuevo en unos minutos.",
                 [("content-type", "text/plain; charset=utf-8")],
             )
+        if answer is None:
+            return await auth.login(scope, receive, send)
+        status, body, headers = answer
         body = body.encode() if isinstance(body, str) else body
         provider = urlsplit(client.logout_url())
         policy = (

@@ -4,7 +4,7 @@ use axum::{
     Router,
     body::to_bytes,
     extract::{Request, State},
-    http::{HeaderMap, HeaderValue, StatusCode, header},
+    http::{HeaderMap, HeaderValue, Method, StatusCode, header},
     response::{IntoResponse, Response},
     routing::any,
 };
@@ -15,7 +15,7 @@ use rand::{TryRngCore, rngs::OsRng};
 use sha2::{Digest, Sha256};
 use sqlx::{
     Row, SqlitePool,
-    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteSynchronous},
+    sqlite::{SqliteConnectOptions, SqliteJournalMode, SqliteRow, SqliteSynchronous},
 };
 use std::{
     env,
@@ -24,6 +24,11 @@ use std::{
     time::{Duration, Instant, SystemTime, UNIX_EPOCH},
 };
 use subtle::ConstantTimeEq;
+
+const SESSION_SECONDS: i64 = 3600;
+// The browser keeps the cookie after the session ends. A cookie without an active session
+// shows that someone left without logging out, so ClaveÚnica may still be open for them.
+const COOKIE_SECONDS: u32 = 86400;
 
 struct Host {
     client: Arc<Client>,
@@ -215,6 +220,28 @@ fn cookie(headers: &HeaderMap, name: &str) -> String {
 fn session_cookie(value: &str, age: u32) -> String {
     format!("__Host-cu_session={value}; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age={age}")
 }
+async fn active_session(host: &Host, value: &str) -> Result<Option<SqliteRow>, sqlx::Error> {
+    sqlx::query("SELECT * FROM sessions WHERE key = ? AND expires_at > ?")
+        .bind(digest(value))
+        .bind(now())
+        .fetch_optional(&host.db)
+        .await
+}
+async fn must_close_claveunica(
+    host: &Host,
+    method: &Method,
+    path: &str,
+    headers: &HeaderMap,
+) -> Result<bool, StatusCode> {
+    let value = cookie(headers, "__Host-cu_session");
+    Ok(method == Method::GET
+        && matches!(path, "/" | "/auth/login")
+        && !value.is_empty()
+        && active_session(host, &value)
+            .await
+            .map_err(unavailable)?
+            .is_none())
+}
 fn redirect(destination: &str, cookies: &[String]) -> Response {
     let mut response = StatusCode::SEE_OTHER.into_response();
     response.headers_mut().insert(
@@ -259,14 +286,23 @@ async fn handle(
     let Ok(mut request_id) = random() else {
         return StatusCode::SERVICE_UNAVAILABLE.into_response();
     };
+    let closing = must_close_claveunica(
+        &host,
+        request.method(),
+        request.uri().path(),
+        request.headers(),
+    )
+    .await;
     let operation = match (request.method().as_str(), request.uri().path()) {
-        ("GET", "/auth/login") => "login",
+        ("GET", "/auth/login") if closing == Ok(false) => "login",
         ("GET", "/auth/callback") => "callback",
         ("POST", "/auth/logout") => "logout",
         _ => "request",
     };
     let mut code = None;
     let mut response = match request.uri().path() {
+        _ if closing == Ok(true) => redirect(&host.client.logout_url(), &[session_cookie("", 0)]),
+        _ if closing.is_err() => StatusCode::SERVICE_UNAVAILABLE.into_response(),
         "/auth/login" => auth.login(request).await,
         "/auth/callback" => auth.callback(request).await,
         "/auth/logout" => auth.logout(request).await,
@@ -339,31 +375,7 @@ async fn route(host: &Host, request: Request) -> Result<Response, StatusCode> {
         }
     }
     let value = cookie(request.headers(), "__Host-cu_session");
-    let session = sqlx::query("SELECT * FROM sessions WHERE key = ?")
-        .bind(digest(&value))
-        .fetch_optional(&host.db)
-        .await
-        .map_err(unavailable)?;
-    let session = if let Some(session) = session {
-        if session.get::<i64, _>("expires_at") <= now() {
-            sqlx::query("DELETE FROM sessions WHERE key = ?")
-                .bind(digest(&value))
-                .execute(&host.db)
-                .await
-                .map_err(unavailable)?;
-            if path == "/" {
-                return Ok(redirect(
-                    &host.client.logout_url(),
-                    &[session_cookie("", 0)],
-                ));
-            }
-            None
-        } else {
-            Some(session)
-        }
-    } else {
-        None
-    };
+    let session = active_session(host, &value).await.map_err(unavailable)?;
     if get && path == "/auth/session" {
         return Ok(match session {
             Some(row) => (
@@ -478,12 +490,15 @@ impl cu_axum::Host for Host {
             .bind(digest(&session))
             .bind(serde_json::to_string(&identity).map_err(host_failure)?)
             .bind(random().map_err(host_failure)?)
-            .bind(now() + 3600)
+            .bind(now() + SESSION_SECONDS)
             .execute(&mut *tx)
             .await
             .map_err(host_failure)?;
         tx.commit().await.map_err(host_failure)?;
-        Ok(LoginResult::Session(vec![session_cookie(&session, 3600)]))
+        Ok(LoginResult::Session(vec![session_cookie(
+            &session,
+            COOKIE_SECONDS,
+        )]))
     }
 
     async fn on_logout(&self, request: Request) -> Result<LogoutResult, HostError> {
@@ -501,13 +516,13 @@ impl cu_axum::Host for Host {
             return Ok(LogoutResult::Forbidden);
         }
         let value = cookie(request.headers(), "__Host-cu_session");
-        let session = sqlx::query("SELECT * FROM sessions WHERE key = ?")
-            .bind(digest(&value))
-            .fetch_optional(&self.db)
-            .await
-            .map_err(host_failure)?;
-        let Some(session) = session else {
-            return Ok(LogoutResult::Forbidden);
+        let Some(session) = active_session(self, &value).await.map_err(host_failure)? else {
+            // The local session has ended. CSRF has nothing left to protect.
+            return Ok(if value.is_empty() {
+                LogoutResult::Forbidden
+            } else {
+                LogoutResult::LoggedOut(vec![session_cookie("", 0)])
+            });
         };
         let Ok(body) = to_bytes(request.into_body(), 1024).await else {
             return Ok(LogoutResult::PayloadTooLarge);

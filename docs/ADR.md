@@ -64,6 +64,7 @@ Only browser navigation can clear ClaveÚnica's cookie. `logout_url_to` accepts 
 | Outcome | Local action | Provider logout |
 | --- | --- | --- |
 | Explicit logout | Check CSRF and origin, durably invalidate the session | Then navigate |
+| The local session ended, but the browser still sends its cookie | Clear the cookie and start no login yet | Yes |
 | Valid flow with provider denial or application rejection | Consume the flow, issue no session | Yes |
 | Missing, mismatched or malformed unbound callback | Reject; keep unrelated sessions and newer flows | No |
 | Bound but expired or used flow | Reject; no provider calls | Yes |
