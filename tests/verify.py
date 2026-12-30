@@ -313,6 +313,9 @@ def check(consumer, provider=None):
         ({"redirect": "https://127.0.0.1/auth"}, "redirect_uri", "LoopbackNotAllowed"),
         ({"redirect": "https://localhost./auth"}, "redirect_uri", "LoopbackNotAllowed"),
         ({"redirect": "https://x.localhost/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://0.0.0.0/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://[::]/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://[::ffff:0:0]/auth"}, "redirect_uri", "LoopbackNotAllowed"),
         (
             {"redirect": "https://example.gob.cl/auth?CONFIG_VALUE_SENTINEL"},
             "redirect_uri",
@@ -329,6 +332,7 @@ def check(consumer, provider=None):
             "OriginMismatch",
         ),
         ({"cookieName": "CONFIG_VALUE_SENTINEL"}, "cookie_name", "InvalidCookieName"),
+        ({"cookieName": "__Host-"}, "cookie_name", "InvalidCookieName"),
     ):
         result = new(consumer, **override)
         assert (result.get("error"), result.get("field"), result.get("reason")) == (

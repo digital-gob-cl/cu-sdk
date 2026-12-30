@@ -203,7 +203,8 @@ fn checked_url(value: &str, field: &'static str, test: bool) -> Result<Url, Erro
             || host
                 .trim_matches(['[', ']'])
                 .parse::<std::net::IpAddr>()
-                .is_ok_and(|ip| ip.to_canonical().is_loopback())
+                .map(|ip| ip.to_canonical())
+                .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
     });
     if url.host().is_none() {
         return Err(invalid("InvalidUrl"));
@@ -271,6 +272,7 @@ impl Client {
             }
         }
         if !config.cookie_name.starts_with("__Host-")
+            || config.cookie_name == "__Host-"
             || config.cookie_name.len() > 64
             || !config
                 .cookie_name
