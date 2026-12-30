@@ -314,11 +314,18 @@ def exercise(language):
         # Node pauses the connection of an unread upload; the next request on it must not wait.
         if language == "node":
             connection = http.client.HTTPConnection("127.0.0.1", workers.ports[0], timeout=3)
-            for method, body, expected in (("POST", b"a" * 400_000, 404), ("GET", None, 200)):
-                connection.request(method, "/example.css", body=body)
-                response = connection.getresponse()
-                response.read()
-                assert response.status == expected, (method, response.status)
+            # Send one byte of the declared body. The host closes without reading the rest, so
+            # writing it all could fail before the response arrives.
+            connection.putrequest("POST", "/example.css")
+            connection.putheader("Content-Length", "400000")
+            connection.endheaders(b"a")
+            response = connection.getresponse()
+            response.read()
+            assert response.status == 404
+            connection.request("GET", "/example.css")
+            response = connection.getresponse()
+            response.read()
+            assert response.status == 200
             connection.close()
         for mode in ("denial", "expired", "invalid-grant", "wrong-dv", "commit-failure"):
             cookie, path, code, state = flow(workers, provider, mode)
