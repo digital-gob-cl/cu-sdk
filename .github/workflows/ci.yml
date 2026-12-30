@@ -171,6 +171,8 @@ jobs:
       - run: npm run lint && python tools/check_text.py
       - run: python tests/verify.py
       - run: python tests/hosts.py
+      - run: sudo apt-get update -qq && sudo apt-get install -y nginx
+      - run: python tests/nginx.py
       - run: python tests/smoke_check.py
       - run: python tests/starters.py
       - run: npm install --global agent-browser@0.38.1 && agent-browser install --with-deps

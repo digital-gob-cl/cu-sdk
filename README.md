@@ -111,11 +111,13 @@ python tests/packaging.py
 | --- | --- |
 | `verify.py` | Instala los paquetes en proyectos limpios y ejecuta el mismo contrato en Rust, Python, Bun y Node.js |
 | `hosts.py` | Rutas HTTP reales con SQLite y varios procesos, incluidas fallas al guardar |
+| `nginx.py` | La [configuración de nginx](examples/README.md#rate-limit-logins) de los ejemplos, delante de cada aplicación |
 | `smoke_check.py` | La prueba rápida y la completa contra una aplicación Rust independiente |
 | `starters.py` | Cada proyecto inicial, instalado por separado |
 | `packaging.py` | El contenido de los paquetes, los tipos y el paquete de código fuente de Python |
 
-Las pruebas usan un proveedor simulado y dejan sus resultados en `target/proof/`. Para la prueba
+Las pruebas usan un proveedor simulado y dejan sus resultados en `target/proof/`. Para probar la
+configuración de nginx, instala nginx y ejecuta `python tests/nginx.py` después de `hosts.py`. Para la prueba
 en navegador, instala `agent-browser@0.38.1` con `agent-browser install --with-deps` y ejecuta
 `python tests/browser.py` después de `hosts.py`.
 

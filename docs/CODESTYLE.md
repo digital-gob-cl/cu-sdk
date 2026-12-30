@@ -33,6 +33,7 @@ ruff check tests tools examples/python adapters sdk-uniffi/python
 ruff format --check tests tools examples/python adapters sdk-uniffi/python
 python tests/verify.py --release
 python tests/hosts.py
+python tests/nginx.py
 python tests/smoke_check.py
 python tests/starters.py
 python tests/browser.py
