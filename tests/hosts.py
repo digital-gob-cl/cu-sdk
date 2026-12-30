@@ -296,6 +296,9 @@ def exercise(language):
         assert db.execute("SELECT count(*) FROM sessions").fetchone()[0] == 0
         assert request(workers.ports[1], "/auth/session", session)[0] == 401
         check_ended_session(workers, provider, db, session)
+        for name in ("constructor", "toString", "__proto__", "missing.css"):
+            assert request(workers.ports[0], "/assets/cu/" + name)[0] == 404, (language, name)
+        assert request(workers.ports[0], "/assets/cu/claveunica.css")[0] == 200
         # A proxy limits /auth/login by its path, so no other spelling may start a login. Bun hides
         # the raw target and reads "\\" as "/"; examples/README.md has the proxy refuse it.
         for path in ("//x/auth/login", "/auth\\login", "/x\\..\\auth/login"):

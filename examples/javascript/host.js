@@ -309,7 +309,8 @@ export function createHost({
           "assets/cu-blanco.svg": "image/svg+xml",
           "assets/roboto-latin-wght-normal.woff2": "font/woff2",
         };
-        if (!types[name]) return respond("No encontramos esta página.", 404);
+        if (!Object.hasOwn(types, name))
+          return respond("No encontramos esta página.", 404);
         return respond(
           readFileSync(new URL(`../../web/${name}`, import.meta.url)),
           200,
