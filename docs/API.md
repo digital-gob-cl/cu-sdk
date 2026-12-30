@@ -4,7 +4,7 @@ To add a login, start with the package guide for [Rust](../cu-sdk/README.md), [P
 
 ## Branch on categories, not messages
 
-Rust uses `Error` variants. JavaScript exports the string enum `ErrorCode` and `isSdkError(unknown)`. Python exports `ErrorCode` with uppercase snake-case members, caught through `SdkError.Refused`. Synchronous and asynchronous calls use the same codes. An argument of the wrong type fails before the SDK runs.
+Rust uses `Error` variants. JavaScript exports the string enum `ErrorCode` and `isSdkError(unknown)`. Python exports `ErrorCode` with uppercase snake-case members, caught through `SdkError.Refused`. Synchronous and asynchronous calls use the same codes. An argument of the wrong type fails before the SDK runs. In JavaScript, that error names the types and never the value.
 
 | Stable code | Host action |
 | --- | --- |

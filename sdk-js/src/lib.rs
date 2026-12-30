@@ -1,7 +1,9 @@
 //! Node-API ownership and conversions; no authentication logic lives here.
+//! Functions with typed arguments use `strict`, and `text` checks the fields of `ClientOptions`,
+//! so type errors name types and never values.
 
 use napi::{
-    Env, JsError, JsValue,
+    Env, JsError, JsValue, Status, ValueType,
     bindgen_prelude::{JsObjectValue, PromiseRaw, Unknown},
 };
 use napi_derive::napi;
@@ -73,30 +75,53 @@ fn error(env: &Env, value: cu_sdk::Error) -> napi::Error {
 
 /// Integration settings. Load the secret from your secret store.
 #[napi(object)]
-pub struct ClientOptions {
-    pub client_id: String,
-    pub client_secret: String,
+pub struct ClientOptions<'env> {
+    #[napi(ts_type = "string")]
+    pub client_id: Unknown<'env>,
+    #[napi(ts_type = "string")]
+    pub client_secret: Unknown<'env>,
     /// Exact registered HTTPS callback, without userinfo, query or fragment.
-    pub redirect_uri: String,
+    #[napi(ts_type = "string")]
+    pub redirect_uri: Unknown<'env>,
     /// Registered HTTPS logout destination on the callback's origin.
-    pub post_logout_uri: String,
+    #[napi(ts_type = "string")]
+    pub post_logout_uri: Unknown<'env>,
     /// More exact logout destinations, at most eight with postLogoutUri.
-    pub additional_post_logout_uris: Option<Vec<String>>,
+    #[napi(ts_type = "Array<string>")]
+    pub additional_post_logout_uris: Option<Vec<Unknown<'env>>>,
     /// Defaults to __Host-cu_state. Must keep the __Host- prefix.
-    pub cookie_name: Option<String>,
+    #[napi(ts_type = "string")]
+    pub cookie_name: Option<Unknown<'env>>,
 }
 
-impl ClientOptions {
-    fn into_parts(self) -> (cu_sdk::Config, String) {
-        let mut config =
-            cu_sdk::Config::new(self.client_id, self.redirect_uri, self.post_logout_uri);
-        if let Some(uris) = self.additional_post_logout_uris {
-            config.post_logout_uris.extend(uris);
+/// NAPI-RS conversion errors quote the rejected value, which may be the client secret.
+fn text(field: &str, value: Unknown) -> Result<String> {
+    let kind = value.get_type()?;
+    if kind != ValueType::String {
+        return Err(napi::Error::new(
+            Status::InvalidArg,
+            format!("{field} must be a string, received {kind}"),
+        ));
+    }
+    value.coerce_to_string()?.into_utf8()?.into_owned()
+}
+
+impl ClientOptions<'_> {
+    fn into_parts(self) -> Result<(cu_sdk::Config, String)> {
+        let mut config = cu_sdk::Config::new(
+            text("clientId", self.client_id)?,
+            text("redirectUri", self.redirect_uri)?,
+            text("postLogoutUri", self.post_logout_uri)?,
+        );
+        for uri in self.additional_post_logout_uris.unwrap_or_default() {
+            config
+                .post_logout_uris
+                .push(text("additionalPostLogoutUris", uri)?);
         }
         if let Some(name) = self.cookie_name {
-            config.cookie_name = name;
+            config.cookie_name = text("cookieName", name)?;
         }
-        (config, self.client_secret)
+        Ok((config, text("clientSecret", self.client_secret)?))
     }
 }
 
@@ -174,7 +199,7 @@ pub struct Client(Arc<cu_sdk::Client>);
 impl Client {
     #[napi(constructor)]
     pub fn new(env: &Env, options: ClientOptions) -> Result<Self> {
-        let (config, secret) = options.into_parts();
+        let (config, secret) = options.into_parts()?;
         cu_sdk::Client::new(config, secret)
             .map(|client| Self(Arc::new(client)))
             .map_err(|value| error(env, value))
@@ -190,7 +215,7 @@ impl Client {
     }
 
     /// Validate the raw query and Cookie header before accessing storage. Makes no network call.
-    #[napi]
+    #[napi(strict)]
     pub fn bind_callback_from_cookies(
         &self,
         env: &Env,
@@ -204,7 +229,7 @@ impl Client {
     }
 
     /// Call only after atomically deleting the stored flow and committing. Never retry it.
-    #[napi]
+    #[napi(strict)]
     pub fn complete_login<'env>(
         &self,
         env: &'env napi::Env,
@@ -240,7 +265,7 @@ impl Client {
         self.0.logout_url()
     }
     /// Logout URL with another configured destination. Never pass browser input.
-    #[napi]
+    #[napi(strict)]
     pub fn logout_url_to(&self, env: &Env, destination: String) -> Result<String> {
         self.0
             .logout_url_to(&destination)
@@ -262,7 +287,7 @@ impl Client {
         origin: String,
         time: Option<u32>,
     ) -> Result<Self> {
-        let (config, secret) = options.into_parts();
+        let (config, secret) = options.into_parts()?;
         cu_sdk::Client::for_testing(config, secret, origin, time.map(u64::from))
             .map(|client| Self(Arc::new(client)))
             .map_err(|value| error(env, value))
@@ -270,13 +295,13 @@ impl Client {
 }
 
 /// Read a cookie from a raw Cookie header by its exact name. Null unless it appears once.
-#[napi]
+#[napi(strict)]
 pub fn read_cookie(cookie_header: Option<String>, name: String) -> Option<String> {
     cu_sdk::read_cookie(cookie_header.as_deref().map(str::as_bytes), &name).map(str::to_owned)
 }
 
 /// Validate and normalize a RUN. This does not authenticate the person.
-#[napi]
+#[napi(strict)]
 pub fn validate_run(env: &Env, value: String) -> Result<String> {
     cu_sdk::Run::parse(&value)
         .map(String::from)

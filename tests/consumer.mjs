@@ -5,6 +5,7 @@ import {
   readCookie,
   validateRun,
 } from "claveunica-server";
+import * as sdk from "claveunica-server";
 import assert from "node:assert/strict";
 import { createInterface } from "node:readline";
 
@@ -36,11 +37,78 @@ for (const value of [
 ])
   assert.equal(isSdkError(value), false);
 
+const options = {
+  clientId: "id",
+  clientSecret: "secret",
+  redirectUri: "https://example.gob.cl/auth/callback",
+  postLogoutUri: "https://example.gob.cl/",
+};
+const typed = new Client(options);
+const login = typed.beginLogin();
+const bound = typed.bindCallbackFromCookies(
+  new URL(login.authorizationUrl()).search.slice(1) + "&error=denied",
+  login.setCookie().split(";", 1)[0],
+);
+const wrong = { value: "WRONG_TYPE_SENTINEL" };
+for (const call of [
+  ...Object.keys(options).map(
+    (name) => () => new Client({ ...options, [name]: wrong }),
+  ),
+  () => new Client({ ...options, clientSecret: ["WRONG_TYPE_SENTINEL"] }),
+  () =>
+    new Client({
+      ...options,
+      clientSecret: Buffer.from("WRONG_TYPE_SENTINEL"),
+    }),
+  () => new Client({ ...options, cookieName: wrong }),
+  () => new Client({ ...options, additionalPostLogoutUris: [wrong] }),
+  () =>
+    new Client({
+      ...options,
+      additionalPostLogoutUris: "WRONG_TYPE_SENTINEL",
+    }),
+  () => new Client("WRONG_TYPE_SENTINEL"),
+  () => typed.bindCallbackFromCookies(wrong, null),
+  () => typed.bindCallbackFromCookies("", wrong),
+  () => typed.completeLogin(wrong, "record"),
+  () => typed.completeLogin(bound, wrong),
+  () => typed.logoutUrlTo(wrong),
+  () => readCookie(wrong, "name"),
+  () => readCookie("a=1", wrong),
+  () => validateRun(wrong),
+])
+  assert.throws(
+    call,
+    (error) =>
+      error instanceof Error && !/WRONG_TYPE|87,82,79/.test(String(error)),
+  );
+assert.equal(readCookie(null, "name"), null);
+// Cover every exported function, so a new one cannot repeat a rejected value either.
+const functions = [
+  ...Object.values(sdk).filter((value) => typeof value === "function"),
+  ...[typed, login, bound].flatMap((object) =>
+    Object.getOwnPropertyNames(Object.getPrototypeOf(object))
+      .filter((name) => name !== "constructor")
+      .map((name) => object[name].bind(object)),
+  ),
+];
+assert(functions.length > 10);
+const values = ["", null, wrong, bound];
+for (const call of functions)
+  for (const first of values)
+    for (const second of values)
+      for (const third of values)
+        try {
+          await call(first, second, third);
+        } catch (error) {
+          assert(!String(error).includes("WRONG_TYPE"), String(error));
+        }
+
 async function execute(input) {
   const client = clients.get(input.client);
   switch (input.op) {
     case "new": {
-      const options = {
+      const settings = {
         clientId: input.clientId,
         clientSecret: input.secret,
         redirectUri: input.redirect,
@@ -49,8 +117,8 @@ async function execute(input) {
         cookieName: input.cookieName,
       };
       const value = input.origin
-        ? Client.forTesting(options, input.origin, input.time)
-        : new Client(options);
+        ? Client.forTesting(settings, input.origin, input.time)
+        : new Client(settings);
       clients.set(++serial, value);
       return {
         client: serial,
