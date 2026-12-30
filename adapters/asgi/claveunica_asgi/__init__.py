@@ -1,7 +1,9 @@
 """ASGI handlers for ClaveÚnica login, callback and logout."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+import inspect
 import secrets
 import time
 from types import MappingProxyType
@@ -91,7 +93,7 @@ def _cookies(value) -> tuple[str, ...]:
 class Handlers(Generic[C]):
     """ASGI apps for login, callback and logout. Create them on the serving event loop.
 
-    Hooks are async and commit before returning. on_event must not block.
+    Hooks are async and commit before returning. on_event may be async, and must not block.
     """
 
     def __init__(
@@ -102,15 +104,21 @@ class Handlers(Generic[C]):
         on_authenticated: Callable[[Identity, Request, C], Awaitable[LoginResult]],
         on_logout: Callable[[Request], Awaitable[LogoutResult]],
         max_concurrent_callbacks: int,
-        on_event: Callable[[Any], None] | None = None,
+        on_event: Callable[[Any], Awaitable[None] | None] | None = None,
     ):
         if type(max_concurrent_callbacks) is not int or max_concurrent_callbacks < 1:
             raise ValueError("max_concurrent_callbacks must be a positive integer")
         self.client, self.store = client, store
         self.on_authenticated, self.on_logout = on_authenticated, on_logout
         self.on_event = on_event
+        self.logging: set[asyncio.Future] = set()
         self.limit, self.in_flight = max_concurrent_callbacks, 0
         self.clear_cookie = client.clear_cookie()
+
+    def _logged(self, task):
+        self.logging.discard(task)
+        if not task.cancelled():
+            task.exception()  # Mark it as read, or asyncio prints it with its details.
 
     async def login(self, scope, receive, send):
         await self._handle("login", scope, receive, send)
@@ -232,6 +240,11 @@ class Handlers(Generic[C]):
             }
             try:
                 if self.on_event:
-                    self.on_event(MappingProxyType(event))
+                    result = self.on_event(MappingProxyType(event))
+                    if inspect.isawaitable(result):
+                        # The event loop only keeps weak references to its tasks.
+                        task = asyncio.ensure_future(result)
+                        self.logging.add(task)
+                        task.add_done_callback(self._logged)
             except Exception:
                 pass

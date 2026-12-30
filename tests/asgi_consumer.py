@@ -132,6 +132,18 @@ async def exercise(database, provider):
     malformed = await call(auth.logout, "POST")
     assert malformed["status"] == 503 and b"set-cookie" not in dict(malformed["headers"])
     assert b"location" not in dict(malformed["headers"])
+    awaited = []
+
+    async def log_later(event):
+        await asyncio.sleep(0)
+        awaited.append(event["code"])
+        raise RuntimeError("LOGGER_SECRET_SENTINEL")
+
+    auth.on_event = log_later
+    await call(auth.login, "POST")
+    await asyncio.sleep(0.05)
+    assert awaited == ["RequestRejected"]
+    auth.on_event = log
     logout_result = LogoutResult("rejected")
     blocked = "insert"
     task = asyncio.create_task(call(auth.login, headers=[(b"x-workspace", b"PRIVATE_CONTEXT_A")]))

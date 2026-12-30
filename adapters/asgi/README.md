@@ -71,4 +71,9 @@ The concurrency limit applies per handler instance. Your application owns global
 
 `on_event` is optional. It receives a read-only mapping with the event, code, status, request ID, timestamp, duration and level. Use a nonblocking sink, such as a bounded queue's `put_nowait`. Errors in the sink never change the response.
 
+`on_event` can be async. The adapter then runs each call as a background task, and the response does not wait for it:
+
+- The adapter does not limit pending tasks. If your function is slow, they accumulate in memory.
+- Events that are still pending when the server stops can be lost.
+
 Keep audit records in your hooks' transactions. Log events, not scopes, cookies, identities or raw exceptions.
