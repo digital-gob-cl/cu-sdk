@@ -35,7 +35,7 @@ A separate read and delete, a per-process mutex or a signed cookie does not guar
 
 ### State, PKCE and callback rules
 
-- Flow cookie and verifier: 32 bytes of OS randomness each, unpadded base64url. `state` is the cookie's SHA-256, so whoever reads a callback URL, such as in a proxy log, cannot build the cookie. Persist only the state's SHA-256, with a 600-second expiry (`now >= expires_at` is expired).
+- Flow cookie and verifier: 32 bytes of OS randomness each, unpadded base64url. `state` is the cookie's SHA-256, so whoever reads a callback URL, such as in a proxy log, cannot build the cookie. Persist only the state's SHA-256, with a 600-second expiry (`now >= expires_at` is expired). Workers' clocks differ, so accept a record created up to 60 seconds in the future. Its expiry does not move.
 - Cookie `__Host-cu_state`: `Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=600`. One pending flow per integration; the newest login wins, and a stale tab never clears a newer cookie.
 - Rust parses the raw `Cookie` header. `read_cookie` trims only space and tab, matches the name byte for byte and refuses a repeated cookie. Browsers keep other whitespace as part of the name, so trimming it would defeat `__Host-`. Adapters and hosts never parse cookies.
 - Compare `state` with the cookie's hash in constant time before any lookup. Reject missing or duplicate parameters. An `error` response never reaches token exchange.

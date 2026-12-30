@@ -491,7 +491,7 @@ def check(consumer, provider=None):
                 ]
                 == "ExpiredOrUsedFlow"
             )
-    for delta in (599, 600, 601):
+    for delta in (-61, -60, 599, 600, 601):
         later = new(consumer, provider, time=1700000000 + delta)["client"]
         login, state, secret = begin(consumer, client)
         code = provider.register(login["url"])
@@ -502,12 +502,14 @@ def check(consumer, provider=None):
             cookie="__Host-cu_state=" + secret,
         )["callback"]
         result = consumer.call("complete", client=later, callback=callback, record=login["record"])
+        accepted = delta in (-60, 599)
         assert (
             result.get("run") == "12345678-5"
-            if delta == 599
-            else result.get("error") == "ExpiredOrUsedFlow"
-        )
-        assert provider.flows[code]["token"] == (1 if delta == 599 else 0)
+            if accepted
+            else result.get("error")
+            == ("InvalidStoredLogin" if delta == -61 else "ExpiredOrUsedFlow")
+        ), (delta, result)
+        assert provider.flows[code]["token"] == int(accepted)
     for change in (
         {"version": 2},
         {"binding": "foreign"},

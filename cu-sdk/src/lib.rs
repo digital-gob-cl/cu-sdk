@@ -21,6 +21,8 @@ pub const PROVIDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Time limit for all requests in [`Client::complete_login`].
 pub const LOGIN_COMPLETION_TIMEOUT: Duration = Duration::from_secs(20);
 const MAX_RESPONSE: usize = 64 * 1024;
+/// How far ahead the clock of the worker that started a login may run.
+const CLOCK_TOLERANCE_SECONDS: u64 = 60;
 
 /// Integration settings, validated by [`Client::new`].
 #[derive(Clone, Debug)]
@@ -486,7 +488,7 @@ impl Client {
             || callback.binding != self.binding
             || !state_valid(&record.verifier)
             || record.created_at.checked_add(FLOW_LIFETIME_SECONDS) != Some(record.expires_at)
-            || record.created_at > self.clock()?
+            || record.created_at > self.clock()?.saturating_add(CLOCK_TOLERANCE_SECONDS)
         {
             return Err(Error::InvalidStoredLogin);
         }
