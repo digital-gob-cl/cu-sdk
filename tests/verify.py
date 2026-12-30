@@ -298,6 +298,10 @@ def check(consumer, provider=None):
         ({"clientId": ""}, "client_id", "Required"),
         ({"secret": ""}, "client_secret", "Required"),
         ({"secret": "CONFIG_VALUE_SENTINEL" * 300}, "client_secret", "TooLong"),
+        ({"clientId": "CONFIG_VALUE_SENTINEL\x7f"}, "client_id", "ControlCharacter"),
+        ({"secret": "CONFIG_VALUE_SENTINEL\n"}, "client_secret", "ControlCharacter"),
+        ({"clientId": "CONFIG_VALUE_SENTINEL "}, "client_id", "SurroundingSpace"),
+        ({"secret": "\ufeffCONFIG_VALUE_SENTINEL"}, "client_secret", "SurroundingSpace"),
         ({"redirect": ""}, "redirect_uri", "Required"),
         ({"redirect": "CONFIG_VALUE_SENTINEL"}, "redirect_uri", "InvalidUrl"),
         (

@@ -258,20 +258,24 @@ impl Client {
                 });
             }
         }
+        // A space, a no-break space from a pasted value and an editor's byte order mark.
+        let edge = [' ', '\u{a0}', '\u{feff}'];
         for (field, value, limit) in [
             ("client_id", config.client_id.as_str(), 1024),
             ("client_secret", secret.expose_secret().as_str(), 4096),
         ] {
-            if value.is_empty() || value.len() > limit {
-                return Err(Error::InvalidConfiguration {
-                    field,
-                    reason: if value.is_empty() {
-                        "Required"
-                    } else {
-                        "TooLong"
-                    },
-                });
-            }
+            let reason = if value.is_empty() {
+                "Required"
+            } else if value.len() > limit {
+                "TooLong"
+            } else if value.bytes().any(|b| b.is_ascii_control()) {
+                "ControlCharacter"
+            } else if value.starts_with(edge) || value.ends_with(edge) {
+                "SurroundingSpace"
+            } else {
+                continue;
+            };
+            return Err(Error::InvalidConfiguration { field, reason });
         }
         if !config.cookie_name.starts_with("__Host-")
             || config.cookie_name == "__Host-"

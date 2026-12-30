@@ -36,6 +36,8 @@ REMEDIES = {
     "InvalidPort": "Set PORT to an integer from 1 to 65535.",
     "InvalidLogLevel": "Select debug, info, warn, error or off.",
     "TooLong": "Check credential injection against the documented size limit.",
+    "ControlCharacter": "Remove the line break or other control character from the credential.",
+    "SurroundingSpace": "Remove the space or byte order mark at the start or end of the credential.",
     "TooMany": "Configure at most eight logout destinations, including the default.",
     "InvalidUrl": "Use an absolute registered HTTPS URL.",
     "NonCanonicalUrl": "Use the exact canonical registered URL; the SDK does not normalize it.",
