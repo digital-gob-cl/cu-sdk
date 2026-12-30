@@ -16,4 +16,4 @@ build-backend = "maturin"
 bindings = "uniffi"
 module-name = "claveunica"
 features = ["bindgen"]
-include = [{ path = "claveunica.pyi", format = "sdist" }]
+python-source = "python"

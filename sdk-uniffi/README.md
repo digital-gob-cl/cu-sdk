@@ -43,7 +43,7 @@ login = client.begin_login()
 # Only after commit: send login.set_cookie() and redirect to login.authorization_url().
 ```
 
-Create the client after your server starts its worker processes, then reuse it.
+Create the client after your server starts its worker processes, then reuse it. Pass the same object around: copying or pickling a `Client`, `Login` or `Callback` raises `TypeError`, also inside `dataclasses.asdict`.
 
 - **Cookie name:** the default is `__Host-cu_state`. Give each integration on the same origin its own `__Host-` name.
 - **Expiry:** `expires_at()` returns Unix **seconds**.

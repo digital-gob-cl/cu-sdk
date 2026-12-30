@@ -29,8 +29,8 @@ cargo test --workspace --all-targets --locked
 npm run format:check
 npm run lint
 python tools/check_text.py
-ruff check tests tools examples/python adapters
-ruff format --check tests tools examples/python adapters
+ruff check tests tools examples/python adapters sdk-uniffi/python
+ruff format --check tests tools examples/python adapters sdk-uniffi/python
 python tests/verify.py --release
 python tests/hosts.py
 python tests/smoke_check.py

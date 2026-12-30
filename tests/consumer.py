@@ -1,8 +1,10 @@
 """Installed-wheel consumer. No source-tree imports or replacement OAuth logic."""
 
 import asyncio
+import copy
 import gc
 import json
+import pickle
 import sys
 
 from claveunica import Client, ErrorCode, SdkError, read_cookie, validate_run
@@ -113,6 +115,28 @@ async def execute(data):
     raise ValueError("Unknown test operation")
 
 
+def refuse_copies():
+    client = Client(
+        client_id="id",
+        client_secret="secret",
+        redirect_uri="https://example.gob.cl/auth/callback",
+        post_logout_uri="https://example.gob.cl/",
+    )
+    login = client.begin_login()
+    callback = client.bind_callback_from_cookies(
+        login.authorization_url().split("?", 1)[1] + "&error=denied",
+        login.set_cookie().split(";", 1)[0].encode(),
+    )
+    for value in (client, login, callback):
+        for duplicate in (copy.copy, copy.deepcopy, pickle.dumps):
+            try:
+                duplicate(value)
+            except TypeError as error:
+                assert type(value).__name__ in str(error)
+            else:
+                raise AssertionError(f"{duplicate.__name__} accepted a {type(value).__name__}")
+
+
 async def main():
     for line in sys.stdin:
         try:
@@ -122,4 +146,5 @@ async def main():
         print(json.dumps(value), flush=True)
 
 
+refuse_copies()
 asyncio.run(main())

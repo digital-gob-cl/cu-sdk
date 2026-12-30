@@ -166,7 +166,7 @@ jobs:
       - run: npm ci && npm ci --prefix sdk-js
       - run: cargo fmt --all -- --check
       - run: cargo clippy --workspace --all-targets --locked -- -D warnings
-      - run: ruff check tests tools examples/python adapters && ruff format --check tests tools examples/python adapters
+      - run: ruff check tests tools examples/python adapters sdk-uniffi/python && ruff format --check tests tools examples/python adapters sdk-uniffi/python
       - run: npm run format:check
       - run: npm run lint && python tools/check_text.py
       - run: python tests/verify.py

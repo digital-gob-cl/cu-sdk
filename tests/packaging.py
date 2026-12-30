@@ -129,8 +129,8 @@ def main():
     with zipfile.ZipFile(next((OUT / "prod/wheels").glob("*.whl"))) as wheel:
         assert "claveunica/py.typed" in wheel.namelist()
         assert (
-            wheel.read("claveunica/__init__.pyi")
-            == (ROOT / "sdk-uniffi/claveunica.pyi").read_bytes()
+            wheel.read("claveunica/__init__.py")
+            == (ROOT / "sdk-uniffi/python/claveunica/__init__.py").read_bytes()
         )
         metadata = next(name for name in wheel.namelist() if name.endswith(".dist-info/METADATA"))
         python_readme = message_from_string(wheel.read(metadata).decode("utf-8")).get_payload()
@@ -169,7 +169,7 @@ def main():
     env["PATH"] = ""
     run([python, "-B", "-c", "import claveunica"], cwd=mismatch, env=env)
     with zipfile.ZipFile(next((OUT / "test/wheels").glob("*.whl"))) as wheel:
-        binding = "claveunica/claveunica.py"
+        binding = "claveunica/claveunica/claveunica.py"
         (mismatch / binding).write_bytes(wheel.read(binding))
     result = subprocess.run(
         [python, "-B", "-c", "import claveunica"],
@@ -302,8 +302,8 @@ cu-common = {{ path = "{(sources / f"cu-common-{version}").as_posix()}" }}
     with zipfile.ZipFile(wheel) as rebuilt:
         assert "claveunica/py.typed" in rebuilt.namelist()
         assert (
-            rebuilt.read("claveunica/__init__.pyi")
-            == (ROOT / "sdk-uniffi/claveunica.pyi").read_bytes()
+            rebuilt.read("claveunica/__init__.py")
+            == (ROOT / "sdk-uniffi/python/claveunica/__init__.py").read_bytes()
         )
         metadata = next(name for name in rebuilt.namelist() if name.endswith(".dist-info/METADATA"))
         assert (
