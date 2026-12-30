@@ -285,6 +285,19 @@ def exercise(language):
             assert (
                 request(workers.ports[0], "/auth/logout", session, "POST", body, origin)[0] == 403
             )
+        connection = http.client.HTTPConnection("127.0.0.1", workers.ports[0], timeout=15)
+        connection.putrequest("POST", "/auth/logout")
+        for name, value in (
+            ("Origin", workers.origin),
+            ("Origin", "https://attacker.invalid"),
+            ("Content-Type", "application/x-www-form-urlencoded"),
+            ("Cookie", session),
+            ("Content-Length", str(len(f"csrf={csrf}"))),
+        ):
+            connection.putheader(name, value)
+        connection.endheaders(f"csrf={csrf}".encode())
+        assert connection.getresponse().status == 403
+        connection.close()
         commit_failure(db, "sessions")
         status, headers, _ = request(
             workers.ports[0], "/auth/logout", session, "POST", f"csrf={csrf}", workers.origin

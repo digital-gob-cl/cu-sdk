@@ -472,11 +472,8 @@ impl cu_axum::Host for Host {
     }
 
     async fn on_logout(&self, request: Request) -> Result<LogoutResult, HostError> {
-        if request
-            .headers()
-            .get(header::ORIGIN)
-            .and_then(|v| v.to_str().ok())
-            != Some(&self.origin)
+        let origins = request.headers().get_all(header::ORIGIN);
+        if !origins.iter().eq([&self.origin])
             || !request
                 .headers()
                 .get(header::CONTENT_TYPE)
