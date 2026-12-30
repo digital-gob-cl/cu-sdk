@@ -31,7 +31,7 @@ Versions 0.1.0 to 0.2.0 ask for native packages that this project does not build
 
 1. In the GitHub repository, create the `release` environment under Settings → Environments. Add the maintainers as required reviewers and limit deployments to `v*` tags.
 2. On PyPI, add a pending trusted publisher in the organization for `claveunica-sdk` and for `claveunica-asgi`: repository `digital-gob-cl/cu-sdk`, workflow `release.yml`, environment `release`. For `claveunica`, which already exists, add the same publisher in the project's settings.
-3. For the first crates.io release, add a `CARGO_REGISTRY_TOKEN` secret to the `release` environment, scoped to `publish-new` and `publish-update`. Once the three crates exist, configure trusted publishing for each with the same repository, workflow and environment, then delete the secret.
+3. On crates.io, configure trusted publishing for `cu-common`, `cu-sdk` and `cu-axum` with the same repository, workflow and environment. It needs an existing crate, so publish a new one by hand first.
 4. On npm, configure trusted publishing in the same way for `claveunica-server`, `claveunica-web` and each name in `claveunica-server`'s `optionalDependencies`.
    - npm configures only existing packages. Publish a missing name by hand first, from the account that owns `claveunica-server`.
    - A new configuration expires after 2 days without a publish. Create it within 2 days of pushing the tag, and recreate it if it expires.
