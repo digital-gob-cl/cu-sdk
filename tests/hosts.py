@@ -227,6 +227,15 @@ def exercise(language):
     provider.on_token = deletion_committed
     db = sqlite3.connect(database)
     try:
+        for method, path, event in (
+            ("POST", "/auth/login", "cu.login.failed"),
+            ("GET", "/auth/logout", "cu.logout.failed"),
+        ):
+            status, headers, _ = request(workers.ports[0], path, method=method)
+            assert status == 405 and headers["Content-Security-Policy"].startswith(
+                "default-src 'none'"
+            )
+            workers.expect_log(headers, event, "RequestRejected")
         cookie, path, code, state = flow(workers, provider, "slow")
         saved = db.execute("SELECT record FROM flows WHERE key = ?", (digest(state),)).fetchone()[0]
         assert state not in saved
