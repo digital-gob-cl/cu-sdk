@@ -22,6 +22,13 @@ You need Bun 1.4.4 or later, or Node.js 22 or later. The package includes binari
 
 Other platforms are not supported.
 
+**Install before you start.** When a project has no `node_modules`, Bun downloads the packages from the registry at startup and runs them. Start production with `bun --no-install`, or add this to your `bunfig.toml`:
+
+```toml
+[install]
+auto = "disable"
+```
+
 ## Quickstart
 
 Read `CU_CLIENT_ID` and `CU_CLIENT_SECRET` from your secret store. Use the exact HTTPS addresses you registered with ClaveÚnica.

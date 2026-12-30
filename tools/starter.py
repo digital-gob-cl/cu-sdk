@@ -108,6 +108,8 @@ def export(runtime, destination, candidates):
             )
             + "\n"
         )
+        if runtime == "bun":
+            copy(ROOT / "bunfig.toml", destination / "bunfig.toml")
         install = (
             "bun install --cwd examples/javascript --ignore-scripts"
             if runtime == "bun"

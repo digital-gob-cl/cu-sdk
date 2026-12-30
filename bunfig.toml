@@ -1,0 +1,3 @@
+# Without node_modules, Bun would download and run packages at startup. Fail instead.
+[install]
+auto = "disable"

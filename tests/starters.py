@@ -3,6 +3,7 @@
 import json
 import os
 from pathlib import Path
+import shutil
 import socket
 import subprocess
 import sys
@@ -51,6 +52,16 @@ def exercise(runtime, directory):
         )
         run([python, "-m", "pip", "install", "-r", "requirements.txt"], cwd=directory, env=base)
     else:
+        if runtime == "bun":
+            # Bun must not download the missing package and run it. It only tries outside this
+            # repository, where no parent directory has a node_modules.
+            with tempfile.TemporaryDirectory() as outside:
+                project = Path(outside) / "application"
+                shutil.copytree(directory, project)
+                assert (
+                    doctor(runtime, project, python, base, passed=False)["code"]
+                    == "RuntimeOrPackageUnavailable"
+                )
         run(
             ["bun", "install", "--cwd", "examples/javascript", "--ignore-scripts"]
             if runtime == "bun"

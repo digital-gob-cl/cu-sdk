@@ -65,7 +65,7 @@ export CU_PROFILES_FILE="$HOME/.config/cu-sdk/profiles.json"
 export CU_PROFILE=qa
 ```
 
-From the repository root, start one host:
+From the repository root, start one host. There, [bunfig.toml](../bunfig.toml) stops Bun from downloading packages you did not install:
 
 ```sh
 bun examples/javascript/bun.js
