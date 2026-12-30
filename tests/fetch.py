@@ -10,7 +10,7 @@ import shutil
 import sqlite3
 import urllib.parse
 
-from provider import SECRET, Provider, digest
+from provider import SECRET, SITES, Provider, digest
 from verify import Consumer, OUT, ROOT
 
 ORIGIN = "https://consumer.example.gob.cl"
@@ -108,6 +108,21 @@ def exercise(kind, language):
                 response,
                 "cu.logout.failed" if handler == "logout" else "cu.login.failed",
                 "RequestRejected",
+            )
+        for site, mode, destination, status in SITES:
+            response = request(
+                headers={
+                    "sec-fetch-site": site,
+                    "sec-fetch-mode": mode,
+                    "sec-fetch-dest": destination,
+                }
+            )
+            assert response["status"] == status, (site, mode, destination)
+            assert len(response["cookies"]) == (status == 303)
+            event(
+                response,
+                "cu.login.started" if status == 303 else "cu.login.failed",
+                None if status == 303 else "RequestRejected",
             )
         for mode in ("throw", "reject", "pending", "ok"):
             consumers[0].call("log", mode=mode)

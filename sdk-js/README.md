@@ -140,6 +140,7 @@ The context comes from the browser that **started** the login. Check the session
 ### Responses
 
 - A missing, mismatched or repeated flow cookie, or a malformed callback, returns 403 and leaves other flows untouched.
+- A login that another site loads as an image, script or frame returns 403.
 - A failure in your store or hooks returns 503, without cookies or redirects.
 - Provider errors and expired flows follow the [logout outcomes](https://github.com/digital-gob-cl/cu-sdk/blob/main/docs/ADR.md#logout-is-a-hostbrowser-operation-not-a-backend-http-call).
 

@@ -228,3 +228,13 @@ pub fn read_cookie(cookie_header: Vec<u8>, name: String) -> Option<String> {
 pub fn validate_run(value: String) -> Result<String, SdkError> {
     Ok(cu_sdk::Run::parse(&value)?.into())
 }
+
+/// Only for claveunica-asgi. The package renames it to _embedded_login.
+#[uniffi::export]
+pub fn embedded_login(
+    site: Option<String>,
+    mode: Option<String>,
+    destination: Option<String>,
+) -> bool {
+    cu_sdk::embedded_login(site.as_deref(), mode.as_deref(), destination.as_deref())
+}

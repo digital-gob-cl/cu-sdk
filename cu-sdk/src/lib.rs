@@ -174,6 +174,16 @@ pub fn read_cookie<'a>(headers: impl IntoIterator<Item = &'a [u8]>, name: &str) 
         .and_then(|value| std::str::from_utf8(value).ok())
 }
 
+/// Whether another site loads the login as an image, script or frame, from the request's
+/// `Sec-Fetch-Site`, `Sec-Fetch-Mode` and `Sec-Fetch-Dest` headers. Its cookie would replace the
+/// one of a login in progress. A service worker sends a real navigation with an empty destination.
+#[doc(hidden)]
+pub fn embedded_login(site: Option<&str>, mode: Option<&str>, destination: Option<&str>) -> bool {
+    matches!(site, Some("cross-site" | "same-site"))
+        && (mode != Some("navigate")
+            || matches!(destination, Some("iframe" | "frame" | "embed" | "object")))
+}
+
 fn state_valid(value: &str) -> bool {
     value.len() == 43
         && URL_SAFE_NO_PAD

@@ -18,6 +18,16 @@ import urllib.parse
 FIXTURES = json.loads((Path(__file__).parent / "fixtures/provider.json").read_text())
 CLIENT_ID = "synthetic-client"
 SECRET = "SYNTHETIC_SECRET_SENTINEL_DO_NOT_LOG"
+# Sec-Fetch-Site, -Mode and -Dest of a login request, and the status every adapter gives it.
+SITES = (
+    ("same-site", "no-cors", "image", 403),
+    ("cross-site", "no-cors", "script", 403),
+    ("same-site", "navigate", "iframe", 403),
+    ("cross-site", "navigate", "document", 303),
+    ("cross-site", "navigate", "empty", 303),  # Through a service worker.
+    ("same-origin", "same-origin", "empty", 303),  # A service worker that rebuilds the request.
+    ("none", "navigate", "document", 303),
+)
 
 
 def digest(value):

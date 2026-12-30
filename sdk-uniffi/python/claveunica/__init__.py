@@ -2,6 +2,10 @@
 
 from .claveunica import *  # noqa: F403
 
+# Private: only claveunica-asgi uses it. UniFFI drops a leading underscore, so rename it here.
+_embedded_login = embedded_login  # noqa: F405
+del embedded_login  # noqa: F821
+
 
 def _refuse_copy(self):
     raise TypeError(f"Cannot copy or pickle {type(self).__name__}. Pass the same object instead.")

@@ -9,7 +9,7 @@ import time
 from types import MappingProxyType
 from typing import Any, Generic, Literal, Protocol, TypeVar
 
-from claveunica import Client, Identity, SdkError, read_cookie
+from claveunica import Client, Identity, SdkError, _embedded_login, read_cookie
 
 C = TypeVar("C")
 
@@ -169,6 +169,12 @@ class Handlers(Generic[C]):
                 return response(405, allow=method)
             request = Request(scope, receive)
             if operation == "login":
+                if _embedded_login(
+                    request.header("sec-fetch-site"),
+                    request.header("sec-fetch-mode"),
+                    request.header("sec-fetch-dest"),
+                ):
+                    return response(403)
                 login = self.client.begin_login()
                 if not await self.store.insert(
                     PendingFlow(login.storage_key(), login.server_record(), login.expires_at()),

@@ -62,6 +62,7 @@ Keep flows out of your logs. A read followed by a delete is not atomic, so use a
 - All hooks are async. Run blocking database work with `asyncio.to_thread` or use an async driver.
 - Cookies are complete Set-Cookie values. A new session redirects to `/`.
 - Exceptions in your hooks return 503, without details.
+- A login that another site loads as an image, script or frame returns 403.
 - Cancellation never restores a consumed flow. Work you sent to a thread can still finish.
 - The handlers never retry, create sessions, read environment variables or change ClaveÚnica addresses.
 

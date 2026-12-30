@@ -31,6 +31,7 @@ The context comes from the browser that **started** the login. Check the session
 
 - Cookies are complete Set-Cookie values, each in its own header.
 - A new session redirects to `/`. Logout uses the client's first logout destination.
+- A login that another site loads as an image, script or frame returns 403.
 - A `HostError` returns 503, without cookies or redirects.
 - Callbacks beyond the limit get 503 right away.
 - The handlers never retry, create sessions or install a logger.

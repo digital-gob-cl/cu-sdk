@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from claveunica import Client
 from claveunica_asgi import Handlers, LoginResult, LogoutResult, StoredFlow
-from provider import CLIENT_ID, SECRET, Provider, digest
+from provider import CLIENT_ID, SECRET, SITES, Provider, digest
 
 
 async def exercise(database, provider):
@@ -127,6 +127,19 @@ async def exercise(database, provider):
     ):
         result = await call(handler, wrong)
         assert result["status"] == 405 and dict(result["headers"])[b"allow"] == allowed
+    for site, mode, destination, status in SITES:
+        result = await call(
+            auth.login,
+            headers=[
+                (b"sec-fetch-site", site.encode()),
+                (b"sec-fetch-mode", mode.encode()),
+                (b"sec-fetch-dest", destination.encode()),
+            ],
+        )
+        assert result["status"] == status, (site, mode, destination)
+        assert (b"set-cookie" in dict(result["headers"])) == (status == 303)
+    with connect() as db:
+        db.execute("DELETE FROM pending")
     # A str is iterable: without validation it would become one Set-Cookie per character.
     logout_result = LogoutResult("logged-out", "__Host-app=")
     malformed = await call(auth.logout, "POST")

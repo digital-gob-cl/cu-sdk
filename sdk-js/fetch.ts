@@ -1,4 +1,6 @@
 import { isSdkError, type Client, type Identity, ErrorCode } from "./index.js";
+// @ts-expect-error The loader has no types.
+import binding from "./binding.cjs";
 
 /** Contains secrets. Keep it on the server and out of logs. */
 export interface PendingFlow {
@@ -149,6 +151,15 @@ export function createFetchHandlers<Context>(
         return response;
       }
       if (operation === "login") {
+        const { headers } = request;
+        if (
+          binding.embeddedLogin(
+            headers.get("sec-fetch-site"),
+            headers.get("sec-fetch-mode"),
+            headers.get("sec-fetch-dest"),
+          )
+        )
+          return respond("Forbidden", 403);
         const login = client.beginLogin();
         const inserted = await store.insert(
           {
