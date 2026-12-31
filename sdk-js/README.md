@@ -156,4 +156,16 @@ The handlers ignore errors in your logger and do not wait for it. Use a nonblock
 
 For the login button, use the [`claveunica-web`](https://www.npmjs.com/package/claveunica-web) package. Importing this package in a browser fails on purpose.
 
+`new Client(options)` connects to production by default. Set only the options you need:
+
+| Option | Default | Example |
+| --- | --- | --- |
+| `providerOrigin` | `https://accounts.claveunica.gob.cl` | `"https://accounts.example.gob.cl"` |
+| `flowLifetimeSeconds` | `600` | `1800` allows 30 minutes for login, including a second factor. |
+| `providerTimeoutSeconds` | `10` | `2` limits each token and UserInfo request to two seconds. |
+
+The provider receives your client secret. Read its HTTPS origin from trusted server configuration, never from a request. Omit the path and trailing slash. The SDK keeps the same endpoint paths and TLS checks.
+
+Use whole seconds: 600 to 1,800 for the flow and 1 to 10 per request. Upgrade every worker before enabling longer flows. The lifetime applies only to new logins. Store each record until its original `login.expiresAt()`. The cookie expires later and does not extend the flow.
+
 The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.

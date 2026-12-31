@@ -46,6 +46,9 @@ export interface ClientOptions {
   additionalPostLogoutUris?: Array<string>
   /** Defaults to __Host-cu_state. Must keep the __Host- prefix. */
   cookieName?: string
+  providerOrigin?: string
+  flowLifetimeSeconds?: number
+  providerTimeoutSeconds?: number
 }
 
 /** Error codes. Branch on these, not on messages. */

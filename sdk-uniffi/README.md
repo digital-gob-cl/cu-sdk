@@ -104,6 +104,18 @@ The wheel includes `py.typed` and annotations for clients, methods, records and 
 
 ## Environments
 
-The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples. Every environment uses the same official ClaveÚnica addresses and TLS rules.
+`Client` connects to production by default. Pass only the keyword arguments you need:
+
+| Argument | Default | Example |
+| --- | --- | --- |
+| `provider_origin` | `https://accounts.claveunica.gob.cl` | `"https://accounts.example.gob.cl"` |
+| `flow_lifetime_seconds` | `600` | `1800` allows 30 minutes for login, including a second factor. |
+| `provider_timeout_seconds` | `10` | `2` limits each token and UserInfo request to two seconds. |
+
+The provider receives your client secret. Read its HTTPS origin from trusted server configuration, never from a request. Omit the path and trailing slash. The SDK keeps the same endpoint paths and TLS checks.
+
+Use whole seconds: 600 to 1,800 for the flow and 1 to 10 per request. Upgrade every worker before enabling longer flows. The lifetime applies only to new logins. Store each record until its original `login.expires_at()`. The one-hour cookie lets you recognize late callbacks. It does not extend the flow or the authorization code.
+
+The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
 
 Use this package only on your server. It holds your client secret.

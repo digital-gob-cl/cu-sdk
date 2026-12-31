@@ -18,7 +18,8 @@ use zeroize::{Zeroize, ZeroizeOnDrop, Zeroizing};
 
 pub const PROVIDER: &str = "https://accounts.claveunica.gob.cl";
 pub const FLOW_LIFETIME_SECONDS: u64 = 600;
-/// Time limit for each token or UserInfo request.
+const FLOW_LIFETIMES: std::ops::RangeInclusive<u64> = FLOW_LIFETIME_SECONDS..=1800;
+/// Default and maximum time for each token or UserInfo request.
 pub const PROVIDER_REQUEST_TIMEOUT: Duration = Duration::from_secs(10);
 /// Time limit for all requests in [`Client::complete_login`].
 pub const LOGIN_COMPLETION_TIMEOUT: Duration = Duration::from_secs(20);
@@ -28,7 +29,7 @@ const FLOW_COOKIE_SECONDS: u64 = 3600;
 /// How far ahead the clock of the worker that started a login may run.
 const CLOCK_TOLERANCE_SECONDS: u64 = 60;
 
-/// Integration settings, validated by [`Client::new`].
+/// Integration settings, validated by [`Client::new`] or [`ClientBuilder::build`].
 #[derive(Clone, Debug)]
 pub struct Config {
     pub client_id: String,
@@ -52,14 +53,24 @@ impl Config {
     }
 }
 
+/// Optional settings for [`Client::builder`].
+#[must_use]
+pub struct ClientBuilder {
+    config: Config,
+    secret: SecretString,
+    provider_origin: String,
+    flow_lifetime: Duration,
+    provider_timeout: Duration,
+}
+
 /// Holds pooled HTTP connections. Create it after forking, then reuse it.
 pub struct Client {
     config: Config,
     secret: SecretString,
+    provider_origin: String,
+    flow_lifetime_seconds: u64,
     binding: String,
     http: reqwest::Client,
-    #[cfg(cu_test)]
-    test_origin: String,
     #[cfg(cu_test)]
     test_now: Option<u64>,
 }
@@ -233,11 +244,61 @@ fn checked_url(value: &str, field: &'static str, test: bool) -> Result<Url, Erro
 
 impl Client {
     pub fn new(config: Config, client_secret: String) -> Result<Self, Error> {
-        Self::build(config, client_secret, false)
+        Self::builder(config, client_secret).build()
     }
 
-    fn build(config: Config, client_secret: String, test: bool) -> Result<Self, Error> {
-        let secret = SecretString::new(client_secret);
+    pub fn builder(config: Config, client_secret: String) -> ClientBuilder {
+        ClientBuilder {
+            config,
+            secret: SecretString::new(client_secret),
+            provider_origin: PROVIDER.into(),
+            flow_lifetime: Duration::from_secs(FLOW_LIFETIME_SECONDS),
+            provider_timeout: PROVIDER_REQUEST_TIMEOUT,
+        }
+    }
+
+    #[cfg(cu_test)]
+    pub fn for_testing(
+        config: Config,
+        client_secret: String,
+        origin: String,
+        time: Option<u64>,
+    ) -> Result<Self, Error> {
+        Self::builder(config, client_secret).build_for_testing(origin, time)
+    }
+}
+
+impl ClientBuilder {
+    /// Trusted HTTPS origin without a trailing slash. Defaults to [`PROVIDER`].
+    pub fn provider_origin(mut self, origin: impl Into<String>) -> Self {
+        self.provider_origin = origin.into();
+        self
+    }
+
+    /// Lifetime for new logins (600 to 1800 whole seconds). Pending logins keep their deadlines.
+    pub fn flow_lifetime(mut self, lifetime: Duration) -> Self {
+        self.flow_lifetime = lifetime;
+        self
+    }
+
+    /// Per-request timeout for token and UserInfo calls (1 to 10 whole seconds).
+    pub fn provider_timeout(mut self, timeout: Duration) -> Self {
+        self.provider_timeout = timeout;
+        self
+    }
+
+    pub fn build(self) -> Result<Client, Error> {
+        self.build_client(false)
+    }
+
+    fn build_client(self, test: bool) -> Result<Client, Error> {
+        let Self {
+            config,
+            secret,
+            provider_origin,
+            flow_lifetime,
+            provider_timeout,
+        } = self;
         let redirect = checked_url(&config.redirect_uri, "redirect_uri", test)?;
         if config.post_logout_uris.is_empty() || config.post_logout_uris.len() > 8 {
             return Err(Error::InvalidConfiguration {
@@ -290,13 +351,40 @@ impl Client {
                 reason: "InvalidCookieName",
             });
         }
-        let binding = digest(
-            &serde_json::to_vec(&(&config.client_id, &config.redirect_uri, &config.cookie_name))
-                .map_err(|_| Error::InvalidConfiguration {
+        let origin = checked_url(&format!("{provider_origin}/"), "provider_origin", false)?;
+        if origin.path() != "/" || origin.port() == Some(0) {
+            return Err(Error::InvalidConfiguration {
+                field: "provider_origin",
+                reason: "InvalidOrigin",
+            });
+        }
+        if flow_lifetime.subsec_nanos() != 0 || !FLOW_LIFETIMES.contains(&flow_lifetime.as_secs()) {
+            return Err(Error::InvalidConfiguration {
+                field: "flow_lifetime_seconds",
+                reason: "OutOfRange",
+            });
+        }
+        if provider_timeout.subsec_nanos() != 0
+            || provider_timeout.is_zero()
+            || provider_timeout > PROVIDER_REQUEST_TIMEOUT
+        {
+            return Err(Error::InvalidConfiguration {
+                field: "provider_timeout_seconds",
+                reason: "OutOfRange",
+            });
+        }
+        let mut fields = vec![&config.client_id, &config.redirect_uri, &config.cookie_name];
+        // Preserve pending production logins from clients that predate custom origins.
+        if provider_origin != PROVIDER {
+            fields.push(&provider_origin);
+        }
+        let binding =
+            digest(
+                &serde_json::to_vec(&fields).map_err(|_| Error::InvalidConfiguration {
                     field: "client",
                     reason: "InitializationFailed",
                 })?,
-        );
+            );
         let http = reqwest::Client::builder()
             // Another crate can enable reqwest's native TLS or system roots, which become defaults.
             .use_rustls_tls()
@@ -308,19 +396,19 @@ impl Client {
             .no_proxy()
             .min_tls_version(reqwest::tls::Version::TLS_1_2)
             .connect_timeout(Duration::from_secs(5))
-            .timeout(PROVIDER_REQUEST_TIMEOUT)
+            .timeout(provider_timeout)
             .build()
             .map_err(|_| Error::InvalidConfiguration {
                 field: "transport",
                 reason: "InitializationFailed",
             })?;
-        Ok(Self {
+        Ok(Client {
             config,
             secret,
+            provider_origin,
+            flow_lifetime_seconds: flow_lifetime.as_secs(),
             binding,
             http,
-            #[cfg(cu_test)]
-            test_origin: PROVIDER.into(),
             #[cfg(cu_test)]
             test_now: None,
         })
@@ -328,12 +416,7 @@ impl Client {
 
     /// Only compiled into explicitly instrumented test artifacts, never release packages.
     #[cfg(cu_test)]
-    pub fn for_testing(
-        config: Config,
-        client_secret: String,
-        origin: String,
-        time: Option<u64>,
-    ) -> Result<Self, Error> {
+    pub fn build_for_testing(self, origin: String, time: Option<u64>) -> Result<Client, Error> {
         let invalid = || Error::InvalidConfiguration {
             field: "test_origin",
             reason: "InvalidTestOrigin",
@@ -349,12 +432,14 @@ impl Client {
         {
             return Err(invalid());
         }
-        let mut client = Self::build(config, client_secret, true)?;
-        client.test_origin = url.as_str().trim_end_matches('/').to_owned();
+        let mut client = self.build_client(true)?;
+        client.provider_origin = url.as_str().trim_end_matches('/').to_owned();
         client.test_now = time;
         Ok(client)
     }
+}
 
+impl Client {
     fn clock(&self) -> Result<u64, Error> {
         #[cfg(cu_test)]
         if let Some(time) = self.test_now {
@@ -364,11 +449,23 @@ impl Client {
     }
 
     fn endpoint(&self, path: &str) -> String {
-        #[cfg(cu_test)]
-        let origin = &self.test_origin;
-        #[cfg(not(cu_test))]
-        let origin = PROVIDER;
-        format!("{origin}{path}")
+        format!("{}{path}", self.provider_origin)
+    }
+
+    fn record_binding(&self, created_at: u64, expires_at: u64) -> Result<String, Error> {
+        let lifetime = expires_at
+            .checked_sub(created_at)
+            .ok_or(Error::InvalidStoredLogin)?;
+        if !FLOW_LIFETIMES.contains(&lifetime) {
+            return Err(Error::InvalidStoredLogin);
+        }
+        // Keep the 0.2.2 binding for its only supported lifetime.
+        if lifetime == FLOW_LIFETIME_SECONDS {
+            return Ok(self.binding.clone());
+        }
+        Ok(digest(
+            format!("{}:{created_at}:{expires_at}", self.binding).as_bytes(),
+        ))
     }
 
     /// Start a login. Commit the server record before sending the cookie and redirect.
@@ -380,7 +477,7 @@ impl Client {
         let verifier = random()?;
         let created_at = self.clock()?;
         let expires_at = created_at
-            .checked_add(FLOW_LIFETIME_SECONDS)
+            .checked_add(self.flow_lifetime_seconds)
             .ok_or(Error::InvalidStoredLogin)?;
         let storage_key = digest(state.expose_secret().as_bytes());
         let mut url = Url::parse(&self.endpoint("/openid/authorize/")).map_err(|_| {
@@ -404,7 +501,7 @@ impl Client {
             verifier,
             created_at,
             expires_at,
-            binding: self.binding.clone(),
+            binding: self.record_binding(created_at, expires_at)?,
         };
         let record = SecretString::new(
             serde_json::to_string(&stored).map_err(|_| Error::InvalidStoredLogin)?,
@@ -508,10 +605,9 @@ impl Client {
             serde_json::from_str(server_record).map_err(|_| Error::InvalidStoredLogin)?;
         if record.version != 1
             || record.state_hash != callback.key
-            || record.binding != self.binding
+            || record.binding != self.record_binding(record.created_at, record.expires_at)?
             || callback.binding != self.binding
             || !state_valid(&record.verifier)
-            || record.created_at.checked_add(FLOW_LIFETIME_SECONDS) != Some(record.expires_at)
             || record.created_at > self.clock()?.saturating_add(CLOCK_TOLERANCE_SECONDS)
         {
             return Err(Error::InvalidStoredLogin);
@@ -624,8 +720,8 @@ impl Client {
                 reason: "UnregisteredDestination",
             });
         }
-        let mut url =
-            Url::parse(&self.endpoint("/api/v1/accounts/app/logout")).expect("fixed provider URL");
+        let mut url = Url::parse(&self.endpoint("/api/v1/accounts/app/logout"))
+            .expect("validated provider URL");
         url.query_pairs_mut().append_pair("redirect", destination);
         Ok(url.into())
     }

@@ -8,6 +8,7 @@ use napi::{
 };
 use napi_derive::napi;
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 use zeroize::Zeroizing;
 
 type Result<T> = napi::Result<T>;
@@ -92,6 +93,12 @@ pub struct ClientOptions<'env> {
     /// Defaults to __Host-cu_state. Must keep the __Host- prefix.
     #[napi(ts_type = "string")]
     pub cookie_name: Option<Unknown<'env>>,
+    #[napi(ts_type = "string")]
+    pub provider_origin: Option<Unknown<'env>>,
+    #[napi(ts_type = "number")]
+    pub flow_lifetime_seconds: Option<Unknown<'env>>,
+    #[napi(ts_type = "number")]
+    pub provider_timeout_seconds: Option<Unknown<'env>>,
 }
 
 /// NAPI-RS conversion errors quote the rejected value, which may be the client secret.
@@ -106,8 +113,21 @@ fn text(field: &str, value: Unknown) -> Result<String> {
     value.coerce_to_string()?.into_utf8()?.into_owned()
 }
 
+fn seconds(field: &str, value: Unknown) -> Result<Duration> {
+    if value.get_type()? == ValueType::Number {
+        let number = value.coerce_to_number()?.get_double()?;
+        if number >= 0.0 && number.fract() == 0.0 && number <= u32::MAX as f64 {
+            return Ok(Duration::from_secs(number as u64));
+        }
+    }
+    Err(napi::Error::new(
+        Status::InvalidArg,
+        format!("{field} must be an unsigned integer"),
+    ))
+}
+
 impl ClientOptions<'_> {
-    fn into_parts(self) -> Result<(cu_sdk::Config, String)> {
+    fn into_builder(self) -> Result<cu_sdk::ClientBuilder> {
         let mut config = cu_sdk::Config::new(
             text("clientId", self.client_id)?,
             text("redirectUri", self.redirect_uri)?,
@@ -121,7 +141,18 @@ impl ClientOptions<'_> {
         if let Some(name) = self.cookie_name {
             config.cookie_name = text("cookieName", name)?;
         }
-        Ok((config, text("clientSecret", self.client_secret)?))
+        let mut builder =
+            cu_sdk::Client::builder(config, text("clientSecret", self.client_secret)?);
+        if let Some(origin) = self.provider_origin {
+            builder = builder.provider_origin(text("providerOrigin", origin)?);
+        }
+        if let Some(value) = self.flow_lifetime_seconds {
+            builder = builder.flow_lifetime(seconds("flowLifetimeSeconds", value)?);
+        }
+        if let Some(value) = self.provider_timeout_seconds {
+            builder = builder.provider_timeout(seconds("providerTimeoutSeconds", value)?);
+        }
+        Ok(builder)
     }
 }
 
@@ -199,8 +230,9 @@ pub struct Client(Arc<cu_sdk::Client>);
 impl Client {
     #[napi(constructor)]
     pub fn new(env: &Env, options: ClientOptions) -> Result<Self> {
-        let (config, secret) = options.into_parts()?;
-        cu_sdk::Client::new(config, secret)
+        options
+            .into_builder()?
+            .build()
             .map(|client| Self(Arc::new(client)))
             .map_err(|value| error(env, value))
     }
@@ -287,8 +319,9 @@ impl Client {
         origin: String,
         time: Option<u32>,
     ) -> Result<Self> {
-        let (config, secret) = options.into_parts()?;
-        cu_sdk::Client::for_testing(config, secret, origin, time.map(u64::from))
+        options
+            .into_builder()?
+            .build_for_testing(origin, time.map(u64::from))
             .map(|client| Self(Arc::new(client)))
             .map_err(|value| error(env, value))
     }

@@ -37,8 +37,10 @@ Configuration errors set `field` and `reason`. Rust exposes them as methods, Pyt
 | `ForbiddenUrlComponent` | Remove userinfo, query or fragment from the configured destination. |
 | `HttpsRequired`, `LoopbackNotAllowed` | Use a registered, non-loopback HTTPS destination in every environment. |
 | `OriginMismatch` | Keep every logout destination on the callback's origin. |
+| `InvalidOrigin` | Supply only the HTTPS scheme, host and optional nonzero port. Omit the trailing slash. |
+| `OutOfRange` | Use whole seconds. Set `flow_lifetime_seconds` to 600 through 1,800 or `provider_timeout_seconds` to 1 through 10. |
 | `UnregisteredDestination` | Select an exact configured logout URL from server-side policy; do not forward a browser-supplied URL. |
 | `InvalidCookieName` | Use an ASCII `__Host-` name, letters/digits/underscore/hyphen only, at most 64 bytes. |
 | `InitializationFailed` | Check client/transport initialization in the deployed runtime. |
 
-The field is `client_id`, `client_secret`, `redirect_uri`, `post_logout_uris`, `cookie_name`, `client` or `transport`. Errors never contain the rejected value. Do not log the configuration, request, provider response or identity with them. The example hosts add their own [startup errors](../examples/README.md#read-safe-structured-logs).
+Do not log the configuration, request, provider response or identity. The example hosts add their own [startup errors](../examples/README.md#read-safe-structured-logs).

@@ -11,6 +11,9 @@ client = Client(
     redirect_uri="https://example.gob.cl/auth/callback",
     post_logout_uri="https://example.gob.cl/",
     additional_post_logout_uris=["https://example.gob.cl/auth/denied"],
+    provider_origin="https://accounts.example.gob.cl",
+    flow_lifetime_seconds=1800,
+    provider_timeout_seconds=2,
 )
 assert_type(client.logout_url_to("https://example.gob.cl/auth/denied"), str)
 login = assert_type(client.begin_login(), Login)

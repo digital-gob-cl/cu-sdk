@@ -266,8 +266,9 @@ class Checks:
             check(
                 pending is not None and pending.context == context, "insert/context not committed"
             )
+            lifetime = getattr(self.app, "flow_lifetime_seconds", 600)
             check(
-                0 < pending.expires_at - int(time.time()) <= 600,
+                600 <= lifetime <= 1800 and 0 < pending.expires_at - int(time.time()) <= lifetime,
                 "pending expiry outside SDK lifetime",
             )
             check(

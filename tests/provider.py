@@ -212,6 +212,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             mode = flow["mode"]
             if mode == "slow":
                 time.sleep(0.25)
+            if mode == "userinfo-timeout":
+                time.sleep(3)
             if mode in {"userinfo-401", "userinfo-499", "userinfo-500"}:
                 return self.reply(
                     int(mode.rsplit("-", 1)[1]),

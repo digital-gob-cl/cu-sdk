@@ -76,13 +76,36 @@ Match `Error` variants, or use `error.code()` for the same codes in every langua
 
 - `Error::ProviderRejected` means ClaveÚnica refused the request with a 4xx status, such as UserInfo 401.
 - `Error::ProviderUnavailable` covers 5xx responses, network failures and timeouts.
-- `PROVIDER_REQUEST_TIMEOUT` (10 seconds) and `LOGIN_COMPLETION_TIMEOUT` (20 seconds) are fixed limits. Budget extra time for your queue and database.
+- `LOGIN_COMPLETION_TIMEOUT` limits completion to 20 seconds. Budget extra time for your queue and database.
 
 Log error codes, not identities, flow records or raw errors.
 
 ## Configure your environments
 
-The SDK reads no environment variables and installs no logger. Every environment uses the same official ClaveÚnica addresses and TLS rules. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
+`Client::new(config, secret)` connects to production. For other environments, use `Client::builder` and set only the options you need:
+
+```rust
+pub fn certification_client(config: Config, secret: String) -> Result<Client, cu_sdk::Error> {
+    use std::time::Duration;
+
+    Client::builder(config, secret)
+        .provider_origin("https://accounts.example.gob.cl")
+        .flow_lifetime(Duration::from_mins(30))
+        .provider_timeout(Duration::from_secs(2))
+        .build()
+}
+```
+
+The provider receives your client secret. Set `provider_origin` from trusted server configuration, never from a request. Use an HTTPS origin without a path or trailing slash. The SDK keeps the same endpoint paths and TLS checks.
+
+| Setting | Default | Allowed values |
+| --- | --- | --- |
+| `flow_lifetime` | 10 minutes | 600 to 1,800 whole seconds from login start |
+| `provider_timeout` | 10 seconds | 1 to 10 whole seconds per token or UserInfo request |
+
+Upgrade every worker before enabling longer flows. The lifetime applies only to new logins. Store each record until its original `login.expires_at()`. A longer flow does not extend the provider's authorization code or session.
+
+The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
 
 ## Test your integration
 

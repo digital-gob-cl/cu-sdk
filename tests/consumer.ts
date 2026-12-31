@@ -19,6 +19,9 @@ const options: ClientOptions = {
   redirectUri: "https://example.gob.cl/auth/callback",
   postLogoutUri: "https://example.gob.cl/",
   additionalPostLogoutUris: ["https://example.gob.cl/auth/denied"],
+  providerOrigin: "https://accounts.example.gob.cl",
+  flowLifetimeSeconds: 1800,
+  providerTimeoutSeconds: 2,
 };
 const client = new Client(options);
 const deniedLogout: string = client.logoutUrlTo("https://example.gob.cl/auth/denied");

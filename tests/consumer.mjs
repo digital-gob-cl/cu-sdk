@@ -68,6 +68,10 @@ for (const call of [
       clientSecret: Buffer.from("WRONG_TYPE_SENTINEL"),
     }),
   () => new Client({ ...options, cookieName: wrong }),
+  () => new Client({ ...options, providerOrigin: wrong }),
+  () => new Client({ ...options, flowLifetimeSeconds: 600.5 }),
+  () => new Client({ ...options, providerTimeoutSeconds: "2" }),
+  () => new Client({ ...options, providerTimeoutSeconds: 2 ** 32 + 1 }),
   () => new Client({ ...options, additionalPostLogoutUris: [wrong] }),
   () =>
     new Client({
@@ -122,6 +126,9 @@ async function execute(input) {
         postLogoutUri: input.logout,
         additionalPostLogoutUris: input.additionalLogoutUris,
         cookieName: input.cookieName,
+        providerOrigin: input.providerOrigin,
+        flowLifetimeSeconds: input.flowLifetimeSeconds,
+        providerTimeoutSeconds: input.providerTimeoutSeconds,
       };
       const value = input.origin
         ? Client.forTesting(settings, input.origin, input.time)

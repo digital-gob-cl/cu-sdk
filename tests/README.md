@@ -51,7 +51,7 @@ Every [standalone starter](../examples/README.md#export-a-standalone-starter) us
    - The normal branch calls `Client::new(config, real_secret)`.
    - Both branches use the same handlers.
 
-   Register `cfg(cu_test)` in your lint configuration. Build with `RUSTFLAGS="--cfg cu_test"` in its own `CARGO_TARGET_DIR`, and unset `CARGO_ENCODED_RUSTFLAGS` so it cannot override the flag. Keep this build out of production, and never add a production switch for the provider.
+   Register `cfg(cu_test)` in your lint configuration. Build with `RUSTFLAGS="--cfg cu_test"` in its own `CARGO_TARGET_DIR`. Unset `CARGO_ENCODED_RUSTFLAGS` so it cannot override the flag. Only test builds accept the simulator's loopback HTTP address. For a real HTTPS provider, use the [client builder](../cu-sdk/README.md#configure-your-environments).
 2. **Write your fixture.** Copy `fixtures/rust_app.py` into your tests. Replace its launcher, schema, requests, database reads and failure injection with your real integration. Avoid importing the example host or returning fixed successful results. `CU_SMOKE_BINARY` is a convention of this sample, not a runner requirement.
 3. **Run the CLI** against your fixture, from any directory:
 
@@ -91,6 +91,7 @@ Close database and log handles on every exit, with or without the helper. The ru
 | `origins` | Two different worker origins. Both workers use `origins[0]` as their configured origin. |
 | `callback_path`, `success_path`, `logout_return_path` | Your registered test callback path, and the fixed paths after login and after ClaveÚnica logout. |
 | `state_cookie`, `session_cookie` | Your cookie names. The runner checks the SDK flow cookie and that your session cookie is Secure and HttpOnly. Your session format and lifetime stay yours. |
+| `flow_lifetime_seconds` | Set this to your SDK flow lifetime if you chose more than the default 600 seconds. |
 | `login(context, allow=True)` | Sets your authorization rules for this synthetic context and returns a `Request` that starts the login. With `allow=False`, the identity ends up unauthorized. The application, not the fixture, saves the pending flow. |
 | `logout(cookie, valid_csrf=True)` | Gets your real CSRF token through your public interface and returns the protected POST, with Cookie, Origin and body. With `False`, it sends an invalid token. The runner tests a wrong Origin separately. |
 | `session(cookie, worker=0)` | Reads the session through that worker's HTTP interface. Returns `(canonical_run, context)`, or `None` when signed out. |
