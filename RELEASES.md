@@ -2,6 +2,16 @@
 
 What each version contains. The [release guide](docs/RELEASE.md) describes how to publish one.
 
+## 0.2.3
+
+Existing clients keep their defaults. To change a setting, use [`Client::builder`](cu-sdk/README.md#configure-your-environments) in Rust or pass it to `Client` in [Python](sdk-uniffi/README.md#environments) or [JavaScript](sdk-js/README.md#browser-and-environments).
+
+- Select a trusted HTTPS provider for development or certification. The default is production.
+- Allow 10 to 30 minutes for login, including a second factor. The default is 10 minutes. Pending logins keep their original deadlines when you change this setting.
+- Set a timeout of 1 to 10 seconds for each token and UserInfo request. The default is 10 seconds.
+- Check whether the user needs to update their password. Rust exposes the flag through [`complete_login_with_details`](cu-sdk/README.md#finish-a-login). Python and JavaScript return it on `Identity` as `password_update_required` and `passwordUpdateRequired`, respectively.
+- Complete a login in a [synchronous Flask worker](sdk-uniffi/README.md#finish-a-login-in-flask) with `client.complete_login_sync(...)`.
+
 ## 0.2.2
 
 Security and reliability fixes. We recommend that every host updates.

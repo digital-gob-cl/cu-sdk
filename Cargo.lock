@@ -430,7 +430,7 @@ dependencies = [
 
 [[package]]
 name = "cu-axum"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -441,7 +441,7 @@ dependencies = [
 
 [[package]]
 name = "cu-common"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "serde",
  "serde_json",
@@ -450,7 +450,7 @@ dependencies = [
 
 [[package]]
 name = "cu-host-example"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "axum",
  "base64 0.22.1",
@@ -467,7 +467,7 @@ dependencies = [
 
 [[package]]
 name = "cu-sdk"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "base64 0.22.1",
  "cu-common",
@@ -486,7 +486,7 @@ dependencies = [
 
 [[package]]
 name = "cu-sdk-js"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "cu-sdk",
  "napi",
@@ -497,7 +497,7 @@ dependencies = [
 
 [[package]]
 name = "cu-sdk-uniffi"
-version = "0.2.2"
+version = "0.2.3"
 dependencies = [
  "cu-sdk",
  "thiserror",

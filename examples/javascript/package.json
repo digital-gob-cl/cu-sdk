@@ -3,6 +3,6 @@
   "private": true,
   "type": "module",
   "dependencies": {
-    "claveunica-server": "0.2.2"
+    "claveunica-server": "0.2.3"
   }
 }
