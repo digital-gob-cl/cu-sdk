@@ -287,10 +287,6 @@ def check(consumer, provider=None):
     )
     for invalid in (
         "http://example.gob.cl/auth",
-        "https://localhost/auth",
-        "https://127.0.0.1/auth",
-        "https://localhost./auth",
-        "https://x.localhost/auth",
         "https://example.gob.cl/auth?x=1",
         "https://example.gob.cl/auth#x",
         "https://user@example.gob.cl/auth",
@@ -314,6 +310,9 @@ def check(consumer, provider=None):
             "redirect_uri",
             "LoopbackNotAllowed",
         ),
+        ({"redirect": "https://127.0.0.1/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://localhost./auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://x.localhost/auth"}, "redirect_uri", "LoopbackNotAllowed"),
         (
             {"redirect": "https://example.gob.cl/auth?CONFIG_VALUE_SENTINEL"},
             "redirect_uri",
