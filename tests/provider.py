@@ -212,6 +212,8 @@ class Handler(http.server.BaseHTTPRequestHandler):
             mode = flow["mode"]
             if mode == "slow":
                 time.sleep(0.25)
+            if mode == "userinfo-timeout":
+                time.sleep(3)
             if mode in {"userinfo-401", "userinfo-499", "userinfo-500"}:
                 return self.reply(
                     int(mode.rsplit("-", 1)[1]),
@@ -237,6 +239,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     pass
                 return
             identity = copy.deepcopy(FIXTURES["identity"])
+            if mode.startswith("password-"):
+                case = next(case for case in FIXTURES["cases"] if case["name"] == mode)
+                identity["password_update_required"] = case["password_update_required"]
             rol = identity["RolUnico"]
             if mode == "string-k":
                 rol.update(numero="10000013", DV="k", tipo="run")

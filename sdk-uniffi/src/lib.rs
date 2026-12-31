@@ -1,6 +1,8 @@
 //! Ownership and type conversion only; authentication is implemented by cu-sdk.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
+use std::time::Duration;
+use tokio::runtime::{Builder, Runtime};
 use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
@@ -68,6 +70,8 @@ pub struct Identity {
     pub run: String,
     pub nombres: Vec<String>,
     pub apellidos: Vec<String>,
+    #[uniffi(default = false)]
+    pub password_update_required: bool,
 }
 
 /// Create one client after worker processes fork, then reuse it.
@@ -126,10 +130,38 @@ impl Callback {
     }
 }
 
+fn client_builder(
+    mut config: cu_sdk::Config,
+    secret: String,
+    additional_post_logout_uris: Option<Vec<String>>,
+    provider_origin: Option<String>,
+    flow_lifetime_seconds: Option<u64>,
+    provider_timeout_seconds: Option<u64>,
+) -> cu_sdk::ClientBuilder {
+    if let Some(uris) = additional_post_logout_uris {
+        config.post_logout_uris.extend(uris);
+    }
+    let mut builder = cu_sdk::Client::builder(config, secret);
+    if let Some(origin) = provider_origin {
+        builder = builder.provider_origin(origin);
+    }
+    if let Some(seconds) = flow_lifetime_seconds {
+        builder = builder.flow_lifetime(Duration::from_secs(seconds));
+    }
+    if let Some(seconds) = provider_timeout_seconds {
+        builder = builder.provider_timeout(Duration::from_secs(seconds));
+    }
+    builder
+}
+
 #[uniffi::export(async_runtime = "tokio")]
 impl Client {
     /// Use the exact HTTPS addresses registered with ClaveÚnica.
-    #[uniffi::constructor(default(cookie_name = None, additional_post_logout_uris = None))]
+    #[uniffi::constructor(default(cookie_name = None, additional_post_logout_uris = None, provider_origin = None, flow_lifetime_seconds = None, provider_timeout_seconds = None))]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Preserve Python's existing positional arguments and optional keywords"
+    )]
     pub fn new(
         client_id: String,
         client_secret: String,
@@ -137,15 +169,23 @@ impl Client {
         post_logout_uri: String,
         cookie_name: Option<String>,
         additional_post_logout_uris: Option<Vec<String>>,
+        provider_origin: Option<String>,
+        flow_lifetime_seconds: Option<u64>,
+        provider_timeout_seconds: Option<u64>,
     ) -> Result<Arc<Self>, SdkError> {
         let mut config = cu_sdk::Config::new(client_id, redirect_uri, post_logout_uri);
-        if let Some(uris) = additional_post_logout_uris {
-            config.post_logout_uris.extend(uris);
-        }
         if let Some(name) = cookie_name {
             config.cookie_name = name;
         }
-        Ok(Arc::new(Self(cu_sdk::Client::new(config, client_secret)?)))
+        let builder = client_builder(
+            config,
+            client_secret,
+            additional_post_logout_uris,
+            provider_origin,
+            flow_lifetime_seconds,
+            provider_timeout_seconds,
+        );
+        Ok(Arc::new(Self(builder.build()?)))
     }
 
     /// Start a login. Commit the record before sending its cookie and redirect.
@@ -173,12 +213,34 @@ impl Client {
         server_record: String,
     ) -> Result<Identity, SdkError> {
         let record = Zeroizing::new(server_record);
-        let identity = self.0.complete_login(callback.take()?, &record).await?;
+        let result = self
+            .0
+            .complete_login_with_details(callback.take()?, &record)
+            .await?;
         Ok(Identity {
-            run: identity.run.into(),
-            nombres: identity.nombres,
-            apellidos: identity.apellidos,
+            run: result.identity.run.into(),
+            nombres: result.identity.nombres,
+            apellidos: result.identity.apellidos,
+            password_update_required: result.password_update_required,
         })
+    }
+
+    /// Blocking equivalent of `complete_login` for synchronous workers. Use only after fork.
+    pub fn complete_login_sync(
+        &self,
+        callback: Arc<Callback>,
+        server_record: String,
+    ) -> Result<Identity, SdkError> {
+        static RUNTIME: LazyLock<std::io::Result<Runtime>> = LazyLock::new(|| {
+            Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+        });
+        let runtime = RUNTIME
+            .as_ref()
+            .map_err(|_| cu_sdk::Error::ProviderUnavailable)?;
+        runtime.block_on(self.complete_login(callback, server_record))
     }
 
     /// Logout URL for the browser. End the application's session first.
@@ -197,7 +259,11 @@ impl Client {
 #[cfg(cu_test)]
 #[uniffi::export]
 impl Client {
-    #[uniffi::constructor(default(additional_post_logout_uris = None))]
+    #[uniffi::constructor(default(additional_post_logout_uris = None, provider_origin = None, flow_lifetime_seconds = None, provider_timeout_seconds = None))]
+    #[allow(
+        clippy::too_many_arguments,
+        reason = "Mirror the public constructor plus the test clock and transport"
+    )]
     pub fn for_testing(
         client_id: String,
         secret: String,
@@ -206,14 +272,19 @@ impl Client {
         origin: String,
         time: Option<u64>,
         additional_post_logout_uris: Option<Vec<String>>,
+        provider_origin: Option<String>,
+        flow_lifetime_seconds: Option<u64>,
+        provider_timeout_seconds: Option<u64>,
     ) -> Result<Arc<Self>, SdkError> {
-        let mut config = cu_sdk::Config::new(client_id, redirect_uri, post_logout_uri);
-        if let Some(uris) = additional_post_logout_uris {
-            config.post_logout_uris.extend(uris);
-        }
-        Ok(Arc::new(Self(cu_sdk::Client::for_testing(
-            config, secret, origin, time,
-        )?)))
+        let builder = client_builder(
+            cu_sdk::Config::new(client_id, redirect_uri, post_logout_uri),
+            secret,
+            additional_post_logout_uris,
+            provider_origin,
+            flow_lifetime_seconds,
+            provider_timeout_seconds,
+        );
+        Ok(Arc::new(Self(builder.build_for_testing(origin, time)?)))
     }
 }
 

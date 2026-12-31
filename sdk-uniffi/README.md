@@ -62,8 +62,8 @@ Choose the destination in your server code, never from request parameters. An un
 
 1. Call `client.bind_callback_from_cookies(raw_query, cookie_header)` before you touch storage. Pass the original query without `?`, with any repeated parameters, and the [raw `Cookie` header](#read-cookies) as bytes.
 2. Delete the unexpired record at `callback.storage_key()` in one atomic operation, and **commit** the deletion. If the record is missing or the commit is uncertain, stop.
-3. Call `await client.complete_login(callback, server_record)`. It returns `run`, `nombres` and `apellidos`, never provider tokens.
-4. Authorize the RUN with your own rules and create a new session.
+3. In an async handler, call `await client.complete_login(callback, server_record)`. In a [synchronous Flask worker](#finish-a-login-in-flask), call `client.complete_login_sync(callback, server_record)`. Both return an `Identity` with `run`, `nombres`, `apellidos`, and `password_update_required`.
+4. Check `identity.password_update_required` before granting access. Only JSON `true` in UserInfo sets the flag. Apply your authorization rules to `identity.run` and create a session.
 5. Clear the flow cookie with `client.clear_cookie()`.
 
 The callback handle works once. After a failed code exchange, start a new login.
@@ -71,6 +71,102 @@ The callback handle works once. After a failed code exchange, start a new login.
 To log out, commit the session invalidation, then redirect the browser to `client.logout_url()`. The browser must visit that address; a server-side request does not end the ClaveÚnica session.
 
 See the [complete Python host with SQLite](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/python/host.py) for failure, denial, expiry and CSRF handling.
+
+### Finish a login in Flask
+
+Create one client **after Gunicorn forks each worker**. For example, call `install_callback` in a Flask application factory and start Gunicorn without `--preload`. Reuse the returned client for every login in that worker. `complete_login_sync` blocks the worker until the exchange finishes.
+
+This example uses a portal and a backend on different origins of the same HTTPS site:
+
+1. Navigate the browser to the backend's login route. The backend sets the `__Host-` cookie. Apply the `Sec-Fetch-*` navigation check here.
+2. Register the portal page as `redirect_uri`. Set `post_logout_uri` on **the same origin as that page**, even though Flask runs on another host.
+3. From the portal page, append `location.search` unchanged to the backend callback URL. Call `fetch` with `credentials: "include"`. The browser sends the cookie to the backend only.
+4. In Flask, check the exact portal `Origin` before accessing storage. The callback is a CORS request, so do not apply the login navigation check to it.
+
+Set `CU_PROVIDER_ORIGIN` in [server configuration](#environments). Omit `provider_origin` to use production.
+
+```python
+def install_callback(app, store, authorize_and_start_session):
+    from flask import after_this_request, request
+    from claveunica import Client, ErrorCode, SdkError
+
+    portal = "https://www.dev.claveunica.gob.cl"
+    client = Client(
+        client_id=app.config["CU_CLIENT_ID"],
+        client_secret=app.config["CU_CLIENT_SECRET"],
+        redirect_uri=portal + "/auth/callback",
+        post_logout_uri=portal + "/",
+        provider_origin=app.config["CU_PROVIDER_ORIGIN"],
+        flow_lifetime_seconds=1800,
+        provider_timeout_seconds=2,
+    )
+
+    @app.get("/auth/accounts/callback")
+    def callback():
+        @after_this_request
+        def headers(response):
+            response.headers["Cache-Control"] = "no-store"
+            response.headers["Referrer-Policy"] = "no-referrer"
+            response.headers["Access-Control-Allow-Origin"] = portal
+            response.headers["Access-Control-Allow-Credentials"] = "true"
+            return response
+
+        if request.headers.get("Origin") != portal:
+            return "", 403
+        try:
+            bound = client.bind_callback_from_cookies(
+                request.query_string.decode("ascii"),
+                request.headers.get("Cookie", "").encode("latin-1"),
+            )
+        except (UnicodeError, SdkError):
+            return "", 403
+
+        @after_this_request
+        def clear_flow(response):
+            response.headers.add("Set-Cookie", client.clear_cookie())
+            return response
+
+        logout = {"logout": client.logout_url()}
+        key = bound.storage_key()
+        try:
+            record = store.take_if_unexpired(key)
+        except Exception:
+            app.logger.error("Login store failed")
+            return logout, 503
+        if record is None:
+            return logout, 410
+        try:
+            identity = client.complete_login_sync(bound, record)
+        except SdkError.Refused as error:
+            status = {
+                ErrorCode.ACCESS_DENIED: 401,
+                ErrorCode.CODE_REJECTED: 401,
+                ErrorCode.EXPIRED_OR_USED_FLOW: 410,
+                ErrorCode.PROVIDER_REJECTED: 502,
+                ErrorCode.INVALID_RESPONSE: 502,
+                ErrorCode.INVALID_IDENTITY: 502,
+                ErrorCode.PROVIDER_UNAVAILABLE: 503,
+            }.get(error.code, 500)
+            return logout, status
+        return authorize_and_start_session(identity)
+
+    return client
+```
+
+Implement `store.take_if_unexpired` as one atomic operation. Commit the deletion before returning the record. Return `None` for a missing or expired record. If you cannot confirm the commit, raise an exception.
+
+If Flask returns `logout`, navigate the browser to that URL before offering a new login. Never retry the callback.
+
+In `authorize_and_start_session`, restrict access to `/actualizar` if `identity.password_update_required` is true. To build the portal's `name` and `RolUnico` fields, split the validated RUN at the hyphen. Keep the check digit as a string because it can be `K`.
+
+```python
+def portal_user(identity):
+    number, dv = identity.run.split("-")
+    return {
+        "name": {"nombres": identity.nombres, "apellidos": identity.apellidos},
+        "RolUnico": {"numero": int(number), "DV": dv, "tipo": "RUN"},
+    }
+```
 
 ### Read cookies
 
@@ -104,6 +200,18 @@ The wheel includes `py.typed` and annotations for clients, methods, records and 
 
 ## Environments
 
-The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples. Every environment uses the same official ClaveÚnica addresses and TLS rules.
+`Client` connects to production by default. Pass only the keyword arguments you need:
+
+| Argument | Default | Example |
+| --- | --- | --- |
+| `provider_origin` | `https://accounts.claveunica.gob.cl` | `"https://accounts.example.gob.cl"` |
+| `flow_lifetime_seconds` | `600` | `1800` allows 30 minutes for login, including a second factor. |
+| `provider_timeout_seconds` | `10` | `2` limits each token and UserInfo request to two seconds. |
+
+The provider receives your client secret. Read its HTTPS origin from trusted server configuration, never from a request. Omit the path and trailing slash. The SDK keeps the same endpoint paths and TLS checks.
+
+Use whole seconds: 600 to 1,800 for the flow and 1 to 10 per request. Upgrade every worker before enabling longer flows. The lifetime applies only to new logins. Store each record until its original `login.expires_at()`. The one-hour cookie lets you recognize late callbacks. It does not extend the flow or the authorization code.
+
+The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
 
 Use this package only on your server. It holds your client secret.

@@ -10,11 +10,12 @@ async fn production_api_binds_denial_without_contacting_the_provider() {
     assert_eq!(PROVIDER_REQUEST_TIMEOUT, Duration::from_secs(10));
     assert_eq!(LOGIN_COMPLETION_TIMEOUT, Duration::from_secs(20));
     let client = Client::new(
-        Config::new(
-            "test-id".into(),
-            "https://example.gob.cl/callback".into(),
-            "https://example.gob.cl/".into(),
-        ),
+        Config {
+            client_id: "test-id".into(),
+            redirect_uri: "https://example.gob.cl/callback".into(),
+            post_logout_uris: vec!["https://example.gob.cl/".into()],
+            cookie_name: "__Host-cu_state".into(),
+        },
         "synthetic-secret".into(),
     )
     .unwrap();
@@ -55,6 +56,34 @@ async fn production_api_binds_denial_without_contacting_the_provider() {
             client.complete_login(bound, login.server_record()).await,
             Err(Error::AccessDenied)
         );
+    }
+}
+
+#[test]
+fn builder_rejects_fractional_seconds_instead_of_rounding() {
+    let builder = || {
+        Client::builder(
+            Config::new(
+                "test-id".into(),
+                "https://example.gob.cl/callback".into(),
+                "https://example.gob.cl/".into(),
+            ),
+            "synthetic-secret".into(),
+        )
+    };
+    for (client, expected) in [
+        (
+            builder().flow_lifetime(Duration::from_millis(600_001)),
+            "flow_lifetime_seconds",
+        ),
+        (
+            builder().provider_timeout(Duration::from_millis(1_500)),
+            "provider_timeout_seconds",
+        ),
+    ] {
+        assert!(matches!(client.build(), Err(Error::InvalidConfiguration {
+            field, reason: "OutOfRange"
+        }) if field == expected));
     }
 }
 
@@ -111,5 +140,28 @@ fn userinfo_cannot_replace_run_with_sub_or_unverified_id_token() {
     assert_eq!(
         Identity::from_userinfo(body).unwrap().run.as_str(),
         "10000013-K"
+    );
+}
+
+#[test]
+fn password_status_does_not_change_the_identity_contract() {
+    let body = br#"{"RolUnico":{"numero":10000013,"DV":"K","tipo":"RUN"},"password_update_required":true}"#;
+    let identity = Identity::from_userinfo(body).unwrap();
+    let result = cu_sdk::LoginDetails::from_userinfo(body).unwrap();
+    assert!(result.password_update_required);
+    assert_eq!(result.identity, identity);
+    assert_eq!(
+        identity,
+        Identity {
+            run: cu_sdk::Run::parse("10000013-K").unwrap(),
+            nombres: vec![],
+            apellidos: vec![],
+        }
+    );
+    assert_eq!(
+        serde_json::to_value(identity).unwrap(),
+        serde_json::json!({
+            "run": "10000013-K", "nombres": [], "apellidos": []
+        })
     );
 }

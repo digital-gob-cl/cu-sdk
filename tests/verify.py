@@ -127,8 +127,8 @@ def install(kind):
     (adapter_wheel,) = (destination / "adapters").glob("*.whl")
     run([python, "-m", "pip", "install", "--no-index", "--no-deps", adapter_wheel])
     run([python, "-m", "pip", "install", "uvicorn==0.34.3"])
-    package = destination / "claveunica-server-0.2.2.tgz"
-    natives = list(destination.glob("claveunica-server-*-0.2.2.tgz"))
+    package = destination / "claveunica-server-0.2.3.tgz"
+    natives = list(destination.glob("claveunica-server-*-0.2.3.tgz"))
     assert len(natives) == 1, "one native npm prebuild per tested target"
     for runtime in ("node", "bun"):
         directory = consumer / runtime
@@ -238,7 +238,7 @@ def new(consumer, provider=None, **overrides):
     return consumer.call("new", **data)
 
 
-def begin(consumer, client):
+def begin(consumer, client, lifetime=600):
     login = consumer.call("begin", client=client)
     assert "error" not in login, login
     params = urllib.parse.parse_qs(urllib.parse.urlsplit(login["url"]).query)
@@ -256,14 +256,14 @@ def begin(consumer, client):
     assert state not in login["record"] and secret not in login["record"]
     assert record["state_hash"] == login["key"] == digest(state)
     assert digest(record["verifier"]) == params["code_challenge"][0]
-    assert record["expires_at"] == record["created_at"] + 600 == login["expiry"]
+    assert record["expires_at"] == record["created_at"] + lifetime == login["expiry"]
     for sensitive in (secret, state, record["verifier"], SECRET):
         assert sensitive not in login["implicit"]
     return login, state, secret
 
 
-def bound(consumer, provider, client, mode="ok"):
-    login, state, secret = begin(consumer, client)
+def bound(consumer, provider, client, mode="ok", lifetime=600):
+    login, state, secret = begin(consumer, client, lifetime)
     code = provider.register(login["url"], mode)
     callback = consumer.call(
         "bind",
@@ -295,7 +295,35 @@ def check(consumer, provider=None):
         "https://example.gob.cl/a/../auth",
     ):
         assert new(consumer, redirect=invalid).get("error") == "InvalidConfiguration", invalid
+    origin = "https://accounts.example.gob.cl:8443"
+    alternate = new(consumer, providerOrigin=origin)["client"]
+    assert begin(consumer, alternate)[0]["url"].startswith(origin + "/openid/authorize/?")
+    assert consumer.call("logout", client=alternate)["url"].startswith(
+        origin + "/api/v1/accounts/app/logout?"
+    )
+    for invalid in (
+        "",
+        "http://example.gob.cl",
+        "https://localhost",
+        "https://@example.gob.cl",
+        "https://user:CONFIG_VALUE_SENTINEL@example.gob.cl",
+        origin + "/",
+        origin + "/x/..",
+        origin + "/openid",
+        origin + "?",
+        origin + "#",
+        origin + "\\path",
+    ):
+        result = new(consumer, providerOrigin=invalid)
+        assert (
+            result.get("error") == "InvalidConfiguration" and result["field"] == "provider_origin"
+        ), result
+        assert "CONFIG_VALUE_SENTINEL" not in json.dumps(result)
     for override, field, reason in (
+        ({"flowLifetimeSeconds": 599}, "flow_lifetime_seconds", "OutOfRange"),
+        ({"flowLifetimeSeconds": 1801}, "flow_lifetime_seconds", "OutOfRange"),
+        ({"providerTimeoutSeconds": 0}, "provider_timeout_seconds", "OutOfRange"),
+        ({"providerTimeoutSeconds": 11}, "provider_timeout_seconds", "OutOfRange"),
         ({"clientId": ""}, "client_id", "Required"),
         ({"secret": ""}, "client_secret", "Required"),
         ({"secret": "CONFIG_VALUE_SENTINEL" * 300}, "client_secret", "TooLong"),
@@ -491,6 +519,7 @@ def check(consumer, provider=None):
             assert result["field"] is None and result["reason"] is None
         else:
             assert result["run"] == case["run"]
+            assert result["password_update_required"] is (case["name"] == "password-required")
             assert result["nombres"] == ([] if case["name"] == "no-names" else ["María", "José"])
             assert result["apellidos"] == ([] if case["name"] == "no-names" else ["Pérez", "Muñoz"])
         assert provider.flows[code]["token"] == 1
@@ -502,10 +531,26 @@ def check(consumer, provider=None):
                 ]
                 == "ExpiredOrUsedFlow"
             )
-    for delta in (-61, -60, 599, 600, 601):
-        later = new(consumer, provider, time=1700000000 + delta)["client"]
-        login, state, secret = begin(consumer, client)
-        code = provider.register(login["url"])
+    for lifetime, worker_lifetime, delta, expected in (
+        (600, 600, -61, "InvalidStoredLogin"),
+        (600, 600, -60, None),
+        (600, 1800, 599, None),
+        (600, 1800, 600, "ExpiredOrUsedFlow"),
+        (600, 600, 601, "ExpiredOrUsedFlow"),
+        (1800, 1800, 901, None),
+        (1800, 600, 1799, None),
+        (1800, 600, 1800, "ExpiredOrUsedFlow"),
+        (1800, 1800, 1200, "CodeRejected"),
+        (999, 600, 998, None),
+    ):
+        starter = new(consumer, provider, flowLifetimeSeconds=lifetime)["client"]
+        later = new(
+            consumer, provider, time=1700000000 + delta, flowLifetimeSeconds=worker_lifetime
+        )["client"]
+        login, state, secret = begin(consumer, starter, lifetime)
+        code = provider.register(
+            login["url"], "invalid-grant" if expected == "CodeRejected" else "ok"
+        )
         callback = consumer.call(
             "bind",
             client=later,
@@ -513,23 +558,37 @@ def check(consumer, provider=None):
             cookie="__Host-cu_state=" + secret,
         )["callback"]
         result = consumer.call("complete", client=later, callback=callback, record=login["record"])
-        accepted = delta in (-60, 599)
-        assert (
-            result.get("run") == "12345678-5"
-            if accepted
-            else result.get("error")
-            == ("InvalidStoredLogin" if delta == -61 else "ExpiredOrUsedFlow")
-        ), (delta, result)
-        assert provider.flows[code]["token"] == int(accepted)
-    for change in (
-        {"version": 2},
-        {"binding": "foreign"},
-        {"state_hash": "foreign"},
-        {"verifier": "short"},
-        {"expires_at": 1700000999},
-        {"extra": "field"},
+        assert result.get("error") == expected, (lifetime, worker_lifetime, delta, result)
+        if expected is None:
+            assert result["run"] == "12345678-5"
+        assert provider.flows[code]["token"] == int(expected in (None, "CodeRejected"))
+    foreign = new(consumer, provider, providerOrigin=origin)["client"]
+    login, state, secret = begin(consumer, client)
+    code = provider.register(login["url"])
+    callback = consumer.call(
+        "bind",
+        client=foreign,
+        query=f"state={state}&code={code}",
+        cookie="__Host-cu_state=" + secret,
+    )["callback"]
+    assert (
+        consumer.call("complete", client=foreign, callback=callback, record=login["record"])[
+            "error"
+        ]
+        == "InvalidStoredLogin"
+    )
+    assert provider.flows[code]["token"] == 0
+    extended = new(consumer, provider, flowLifetimeSeconds=1800)["client"]
+    for issuer, lifetime, change in (
+        (client, 600, {"version": 2}),
+        (client, 600, {"binding": "foreign"}),
+        (client, 600, {"state_hash": "foreign"}),
+        (client, 600, {"verifier": "short"}),
+        (client, 600, {"expires_at": 1700000999}),
+        (extended, 1800, {"expires_at": 1700000999}),
+        (client, 600, {"extra": "field"}),
     ):
-        login, callback, code = bound(consumer, provider, client)
+        login, callback, code = bound(consumer, provider, issuer, lifetime=lifetime)
         record = json.loads(login["record"])
         record.update(change)
         assert (
@@ -553,6 +612,14 @@ def check(consumer, provider=None):
         )
         assert result["run"] == "12345678-5" and result["ticks"] >= 5, result
         client = new(consumer, provider)["client"]
+    short = new(consumer, provider, providerTimeoutSeconds=1)["client"]
+    for mode in ("timeout", "userinfo-timeout"):
+        login, callback, code = bound(consumer, provider, short, mode)
+        start = time.monotonic()
+        result = consumer.call("complete", client=short, callback=callback, record=login["record"])
+        assert result["error"] == "ProviderUnavailable" and 0.8 <= time.monotonic() - start < 3
+        assert provider.flows[code]["token"] == 1
+        assert provider.flows[code]["userinfo"] == int(mode == "userinfo-timeout")
     login, callback, code = bound(consumer, provider, client, "timeout")
     start = time.monotonic()
     result = consumer.call("complete", client=client, callback=callback, record=login["record"])
@@ -609,6 +676,14 @@ def main():
         from asgi import exercise as exercise_asgi
 
         exercise_asgi(kind)
+        if kind == "test":
+            python = (
+                OUT
+                / kind
+                / "consumer/venv"
+                / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            )
+            run([python, ROOT / "tests/sync_worker.py"])
     (OUT / "results.json").write_text(json.dumps(results, indent=2) + "\n")
 
 

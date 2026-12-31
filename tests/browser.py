@@ -2,6 +2,7 @@
 
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import os
 import shutil
 import sqlite3
 import subprocess
@@ -64,6 +65,10 @@ def check_helper():
 
 def main():
     check_helper()
+    python = (
+        OUT / "test/consumer/venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+    )
+    subprocess.run([python, ROOT / "tests/portal.py"], check=True)
     for language in ("bun", "node", "python", "rust"):
         directory = OUT / "browser-contract" / language
         if directory.exists():

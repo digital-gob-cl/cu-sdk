@@ -60,11 +60,13 @@ Choose the destination in your server code, never from request parameters. An un
 
 1. Call `client.bind_callback_from_cookies(raw_query, cookie_headers)` before you touch storage. Pass the raw query, with any repeated parameters, and every raw `Cookie` header. Read your session cookie with `cu_sdk::read_cookie`.
 2. Delete the unexpired record at `callback.storage_key()` in one atomic operation, and **commit** the deletion.
-3. Call `client.complete_login(callback, &record).await`. It returns the verified `Identity`, never provider tokens.
-4. Authorize `identity.run` with your own rules and create a new session.
+3. Choose **one** completion method. Both consume the callback.
+   - For the RUN and names, call `client.complete_login(callback, &record).await`. It returns an `Identity` with `run`, `nombres`, and `apellidos`.
+   - For password status too, call `client.complete_login_with_details(callback, &record).await`. It returns `LoginDetails` with `identity` and `password_update_required`. Only JSON `true` in UserInfo sets the flag.
+4. Check any password requirement before granting access. Apply your authorization rules to `identity.run` and create a session.
 5. Clear the flow cookie with `client.clear_cookie()`.
 
-The callback handle works once. After a failed code exchange, start a new login.
+After a failed code exchange, start a new login.
 
 To log out, check the CSRF token and origin, commit the session invalidation, then redirect the browser to `client.logout_url()`.
 
@@ -76,13 +78,36 @@ Match `Error` variants, or use `error.code()` for the same codes in every langua
 
 - `Error::ProviderRejected` means ClaveÚnica refused the request with a 4xx status, such as UserInfo 401.
 - `Error::ProviderUnavailable` covers 5xx responses, network failures and timeouts.
-- `PROVIDER_REQUEST_TIMEOUT` (10 seconds) and `LOGIN_COMPLETION_TIMEOUT` (20 seconds) are fixed limits. Budget extra time for your queue and database.
+- `LOGIN_COMPLETION_TIMEOUT` limits completion to 20 seconds. Budget extra time for your queue and database.
 
 Log error codes, not identities, flow records or raw errors.
 
 ## Configure your environments
 
-The SDK reads no environment variables and installs no logger. Every environment uses the same official ClaveÚnica addresses and TLS rules. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
+`Client::new(config, secret)` connects to production. For other environments, use `Client::builder` and set only the options you need:
+
+```rust
+pub fn certification_client(config: Config, secret: String) -> Result<Client, cu_sdk::Error> {
+    use std::time::Duration;
+
+    Client::builder(config, secret)
+        .provider_origin("https://accounts.example.gob.cl")
+        .flow_lifetime(Duration::from_mins(30))
+        .provider_timeout(Duration::from_secs(2))
+        .build()
+}
+```
+
+The provider receives your client secret. Set `provider_origin` from trusted server configuration, never from a request. Use an HTTPS origin without a path or trailing slash. The SDK keeps the same endpoint paths and TLS checks.
+
+| Setting | Default | Allowed values |
+| --- | --- | --- |
+| `flow_lifetime` | 10 minutes | 600 to 1,800 whole seconds from login start |
+| `provider_timeout` | 10 seconds | 1 to 10 whole seconds per token or UserInfo request |
+
+Upgrade every worker before enabling longer flows. The lifetime applies only to new logins. Store each record until its original `login.expires_at()`. A longer flow does not extend the provider's authorization code or session.
+
+The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.
 
 ## Test your integration
 

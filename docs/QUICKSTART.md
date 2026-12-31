@@ -10,10 +10,10 @@ Necesitas:
 
 - El identificador y el secreto de cliente que ClaveÚnica entrega a tu institución
 - Una dirección de retorno registrada en ClaveÚnica, con HTTPS
-- Una dirección de destino después de cerrar sesión, en el mismo dominio
+- Una dirección de destino después de cerrar sesión, con el mismo protocolo, host y puerto que la dirección de retorno
 - Una base de datos que compartan todos los procesos de tu aplicación
 
-Guarda ambos datos en variables de entorno o en tu gestor de secretos, fuera del código y del
+Guarda el identificador y el secreto en variables de entorno o en tu gestor de secretos, fuera del código y del
 navegador.
 
 ## 1. Instala el paquete
@@ -54,11 +54,14 @@ let config = Config::new(
 let client = Client::new(config, std::env::var("CU_CLIENT_SECRET")?)?;
 ```
 
-Usa exactamente las direcciones que registraste en ClaveÚnica.
+Usa exactamente las direcciones que registraste en ClaveÚnica. Por defecto, el cliente se conecta a producción.
+Para cambiar de proveedor o ajustar los plazos, consulta las opciones de [Rust](../cu-sdk/README.md#configure-your-environments),
+[Python](../sdk-uniffi/README.md#environments) o [JavaScript](../sdk-js/README.md#browser-and-environments).
 
 ## 4. Inicia sesión
 
-En la ruta `/auth/login`, guarda el flujo y luego redirige al navegador a ClaveÚnica:
+En la ruta `/auth/login`, guarda el flujo hasta `login.expires_at()`. La cookie dura más que el flujo.
+Después de confirmar la escritura, redirige al navegador a ClaveÚnica:
 
 ```rust
 let login = client.begin_login()?;
@@ -98,6 +101,11 @@ let identity = client.complete_login(callback, &record).await?;
   aunque tengas varios procesos.
 - `identity.run` es el RUN validado. Decide si esa persona tiene acceso a tu servicio.
 - Crea tu propia sesión y borra la cookie del flujo con `client.clear_cookie()`.
+
+Si necesitas saber si la persona debe actualizar su contraseña, en Rust usa
+`complete_login_with_details` **en lugar de** `complete_login`. El resultado incluye `identity` y
+`password_update_required`. En Python, consulta `identity.password_update_required`.
+En JavaScript, consulta `identity.passwordUpdateRequired`.
 
 Si ClaveÚnica o tu aplicación rechaza a la persona, redirige al navegador a `client.logout_url()`
 sin crear una sesión. Así cierras también su sesión en ClaveÚnica.

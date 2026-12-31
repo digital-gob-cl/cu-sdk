@@ -1,4 +1,4 @@
-//! Shared ClaveÚnica types: `Run`, `Identity` and `Error`.
+//! Shared ClaveÚnica types: `Run`, `Identity`, `LoginDetails` and `Error`.
 
 #![forbid(unsafe_code)]
 
@@ -155,6 +155,26 @@ impl fmt::Debug for Identity {
 impl Identity {
     /// Parse a UserInfo response. This alone does not authenticate a person.
     pub fn from_userinfo(body: &[u8]) -> Result<Self, Error> {
+        Ok(LoginDetails::from_userinfo(body)?.identity)
+    }
+}
+
+/// Identity and account requirements reported for this login.
+#[non_exhaustive]
+pub struct LoginDetails {
+    pub identity: Identity,
+    pub password_update_required: bool,
+}
+
+impl fmt::Debug for LoginDetails {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        f.write_str("LoginDetails([redacted])")
+    }
+}
+
+impl LoginDetails {
+    /// Parse UserInfo without authenticating the caller. Only JSON `true` sets the flag.
+    pub fn from_userinfo(body: &[u8]) -> Result<Self, Error> {
         if body.len() > 65536 {
             return Err(Error::InvalidResponse);
         }
@@ -197,9 +217,12 @@ impl Identity {
             }
         };
         Ok(Self {
-            run,
-            nombres: names("nombres")?,
-            apellidos: names("apellidos")?,
+            identity: Identity {
+                run,
+                nombres: names("nombres")?,
+                apellidos: names("apellidos")?,
+            },
+            password_update_required: info["password_update_required"].as_bool().unwrap_or(false),
         })
     }
 }

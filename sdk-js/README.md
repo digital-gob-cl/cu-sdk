@@ -68,9 +68,11 @@ Choose the destination in your server code, never from request parameters. An un
 
 1. Call `client.bindCallbackFromCookies(rawQuery, cookieHeader)` before you touch storage. Pass the original query without `?`, with any repeated parameters, and the raw `Cookie` header: `request.headers.get("cookie")`, or `req.headers.cookie` in Node.js and Express. Read your session cookie with `readCookie(cookieHeader, "__Host-session")`.
 2. Delete the unexpired record at `callback.storageKey()` in one atomic operation, and **commit** the deletion. If the record is missing or the commit is uncertain, stop.
-3. Call `await client.completeLogin(callback, serverRecord)`. It returns `run`, `nombres` and `apellidos`, never provider tokens.
-4. Authorize the RUN with your own rules and create a new session.
+3. Call `await client.completeLogin(callback, serverRecord)`. The SDK returns `run`, `nombres`, `apellidos`, and `passwordUpdateRequired`.
+4. Check `identity.passwordUpdateRequired` before granting access. Apply your authorization rules to `identity.run` and create a session.
 5. Clear the flow cookie with `client.clearCookie()`.
+
+TypeScript accepts `Identity` objects without `passwordUpdateRequired` so existing mocks still work. The SDK always returns a boolean. Only JSON `true` in UserInfo sets the flag.
 
 The callback handle works once. After a failed code exchange, start a new login.
 
@@ -155,5 +157,17 @@ The handlers ignore errors in your logger and do not wait for it. Use a nonblock
 ## Browser and environments
 
 For the login button, use the [`claveunica-web`](https://www.npmjs.com/package/claveunica-web) package. Importing this package in a browser fails on purpose.
+
+`new Client(options)` connects to production by default. Set only the options you need:
+
+| Option | Default | Example |
+| --- | --- | --- |
+| `providerOrigin` | `https://accounts.claveunica.gob.cl` | `"https://accounts.example.gob.cl"` |
+| `flowLifetimeSeconds` | `600` | `1800` allows 30 minutes for login, including a second factor. |
+| `providerTimeoutSeconds` | `10` | `2` limits each token and UserInfo request to two seconds. |
+
+The provider receives your client secret. Read its HTTPS origin from trusted server configuration, never from a request. Omit the path and trailing slash. The SDK keeps the same endpoint paths and TLS checks.
+
+Use whole seconds: 600 to 1,800 for the flow and 1 to 10 per request. Upgrade every worker before enabling longer flows. The lifetime applies only to new logins. Store each record until its original `login.expiresAt()`. The cookie expires later and does not extend the flow.
 
 The SDK reads no environment variables and installs no logger. See the [environment profiles and safe logs](https://github.com/digital-gob-cl/cu-sdk/blob/main/examples/README.md) in the examples.

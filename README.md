@@ -6,16 +6,13 @@
 [![npm](https://img.shields.io/npm/v/claveunica-server.svg)](https://www.npmjs.com/package/claveunica-server)
 [![Licencia: Apache-2.0](https://img.shields.io/badge/licencia-Apache--2.0-blue)](LICENSE)
 
-Integra el inicio de sesión con ClaveÚnica en el backend de tu servicio, en Rust, Python, Bun o
-Node.js. Una sola implementación en Rust cumple el
-[manual de integración](https://wikiguias.digital.gob.cl/Manuales/Integraci%C3%B3n_Clave%C3%9Anica)
-en todos los lenguajes.
+Integra ClaveÚnica en el backend de tu servicio con Rust, Python, Bun o Node.js.
+El SDK vincula cada inicio de sesión al navegador, canjea el código en el servidor y devuelve
+el RUN validado. Tu aplicación decide quién puede acceder y administra la sesión.
 
-- **Seguro desde el inicio:** genera el estado y la verificación PKCE, y los vincula al navegador.
-- **Identidad verificada:** canjea el código en tu backend y entrega el RUN validado.
-- **Cierre de sesión completo:** construye la dirección para cerrar sesión también en ClaveÚnica.
-- **Secretos protegidos:** el secreto de cliente y los tokens se quedan en tu servidor.
-- **Botón oficial:** incluye el botón de ClaveÚnica en HTML y CSS, sin dependencias.
+El secreto de cliente, el verificador PKCE y los tokens permanecen en el servidor.
+Consulta el [manual de integración](https://wikiguias.digital.gob.cl/Manuales/Integraci%C3%B3n_Clave%C3%9Anica)
+para conocer los requisitos de ClaveÚnica.
 
 ## Instalación
 
@@ -39,13 +36,15 @@ let client = Client::new(Config::new(client_id, redirect_uri, logout_uri), clien
 // Inicio: guarda login.server_record() y redirige a login.authorization_url()
 let login = client.begin_login()?;
 
-// Retorno: consume el registro guardado y obtén el RUN validado
+// Retorno: valida la consulta y la cookie antes de buscar el registro.
 let callback = client.bind_callback_from_cookies(raw_query, cookie_headers)?;
+// Elimina el registro vigente de callback.storage_key() y confirma la transacción.
 let identity = client.complete_login(callback, &record).await?;
 ```
 
-Sigue la [guía rápida](docs/QUICKSTART.md) para completar el flujo con tu base de datos y el
-cierre de sesión.
+La [guía rápida](docs/QUICKSTART.md) muestra cómo guardar y consumir el registro con SQLite,
+consultar si la persona debe actualizar su contraseña y cerrar la sesión.
+Si usas Flask con Gunicorn, revisa el [ejemplo de retorno síncrono](sdk-uniffi/README.md#finish-a-login-in-flask).
 
 ## Paquetes
 
@@ -54,7 +53,7 @@ cierre de sesión.
 | Rust | [`cu-sdk`](cu-sdk/README.md) | `cu_sdk::{Client, Config, Identity}` |
 | Python | [`claveunica-sdk`](sdk-uniffi/README.md) | `from claveunica import Client` |
 | Bun, Node.js y TypeScript | [`claveunica-server`](sdk-js/README.md) | `import { Client } from "claveunica-server"` |
-| Navegador | [`claveunica-web`](web/README.md) | Botón y recursos estáticos |
+| Navegador | [`claveunica-web`](web/README.md) | Botón oficial en HTML y CSS, sin dependencias |
 
 ¿Prefieres no escribir las rutas HTTP? Usa los controladores para
 [Fetch](sdk-js/README.md#fetch-handlers-for-bun-and-node), [Axum](cu-axum/README.md) o

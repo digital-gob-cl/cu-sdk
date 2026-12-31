@@ -46,6 +46,9 @@ export interface ClientOptions {
   additionalPostLogoutUris?: Array<string>
   /** Defaults to __Host-cu_state. Must keep the __Host- prefix. */
   cookieName?: string
+  providerOrigin?: string
+  flowLifetimeSeconds?: number
+  providerTimeoutSeconds?: number
 }
 
 /** Error codes. Branch on these, not on messages. */
@@ -70,6 +73,8 @@ export interface Identity {
   run: string
   nombres: Array<string>
   apellidos: Array<string>
+  /** Optional for existing TypeScript literals. The SDK always returns a boolean. */
+  passwordUpdateRequired?: boolean
 }
 
 /** Check whether a caught value is an SDK error. */

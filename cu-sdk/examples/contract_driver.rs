@@ -5,6 +5,7 @@ use serde_json::{Value, json};
 use std::{
     collections::HashMap,
     io::{self, BufRead},
+    time::Duration,
 };
 
 #[tokio::main]
@@ -23,12 +24,16 @@ async fn main() {
                         config.post_logout_uris.extend(uris.iter().map(|uri| uri.as_str().unwrap().to_owned()));
                     }
                     if let Some(name) = input["cookieName"].as_str() { config.cookie_name = name.into(); }
+                    let mut builder = Client::builder(config, text("secret").into());
+                    if let Some(origin) = input["providerOrigin"].as_str() { builder = builder.provider_origin(origin); }
+                    if let Some(seconds) = input["flowLifetimeSeconds"].as_u64() { builder = builder.flow_lifetime(Duration::from_secs(seconds)); }
+                    if let Some(seconds) = input["providerTimeoutSeconds"].as_u64() { builder = builder.provider_timeout(Duration::from_secs(seconds)); }
                     #[cfg(cu_test)]
                     let client = if let Some(origin) = input["origin"].as_str() {
-                        Client::for_testing(config, text("secret").into(), origin.into(), input["time"].as_u64())?
-                    } else { Client::new(config, text("secret").into())? };
+                        builder.build_for_testing(origin.into(), input["time"].as_u64())?
+                    } else { builder.build()? };
                     #[cfg(not(cu_test))]
-                    let client = Client::new(config, text("secret").into())?;
+                    let client = builder.build()?;
                     serial += 1;
                     clients.insert(serial, client);
                     Ok(json!({"client": serial, "testApi": cfg!(cu_test)}))
@@ -54,8 +59,10 @@ async fn main() {
                         }
                         "complete" => {
                             let callback = callbacks.remove(&input["callback"].as_u64().unwrap()).ok_or(Error::ExpiredOrUsedFlow)?;
-                            let identity = client.complete_login(callback, text("record")).await?;
-                            Ok(serde_json::to_value(identity).unwrap())
+                            let result = client.complete_login_with_details(callback, text("record")).await?;
+                            let mut identity = serde_json::to_value(result.identity).unwrap();
+                            identity["password_update_required"] = result.password_update_required.into();
+                            Ok(identity)
                         }
                         "logout" => Ok(json!({"url": client.logout_url(), "cookie": client.clear_cookie()})),
                         "logoutTo" => Ok(json!({"url": client.logout_url_to(text("destination"))?})),

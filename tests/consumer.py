@@ -7,7 +7,7 @@ import json
 import pickle
 import sys
 
-from claveunica import Client, ErrorCode, SdkError, read_cookie, validate_run
+from claveunica import Client, ErrorCode, Identity, SdkError, read_cookie, validate_run
 
 clients = {}
 callbacks = {}
@@ -16,7 +16,12 @@ serial = 0
 
 def identity(person):
     assert str(person) == repr(person) == "Identity([redacted])"
-    return {"run": person.run, "nombres": person.nombres, "apellidos": person.apellidos}
+    return {
+        "run": person.run,
+        "nombres": person.nombres,
+        "apellidos": person.apellidos,
+        "password_update_required": person.password_update_required,
+    }
 
 
 def failure(error):
@@ -36,22 +41,16 @@ async def execute(data):
     op = data["op"]
     if op == "new":
         args = [data["clientId"], data["secret"], data["redirect"], data["logout"]]
+        options = dict(
+            additional_post_logout_uris=data.get("additionalLogoutUris"),
+            provider_origin=data.get("providerOrigin"),
+            flow_lifetime_seconds=data.get("flowLifetimeSeconds"),
+            provider_timeout_seconds=data.get("providerTimeoutSeconds"),
+        )
         value = (
-            Client.for_testing(
-                *args,
-                data["origin"],
-                data.get("time"),
-                additional_post_logout_uris=data.get("additionalLogoutUris"),
-            )
+            Client.for_testing(*args, data["origin"], data.get("time"), **options)
             if data.get("origin")
-            else Client(
-                client_id=data["clientId"],
-                client_secret=data["secret"],
-                redirect_uri=data["redirect"],
-                post_logout_uri=data["logout"],
-                additional_post_logout_uris=data.get("additionalLogoutUris"),
-                **({"cookie_name": data["cookieName"]} if "cookieName" in data else {}),
-            )
+            else Client(*args, cookie_name=data.get("cookieName"), **options)
         )
         serial += 1
         clients[serial] = value
@@ -116,6 +115,22 @@ async def execute(data):
     raise ValueError("Unknown test operation")
 
 
+def reject_boolean_durations():
+    args = ("id", "secret", "https://example.gob.cl/callback", "https://example.gob.cl/")
+    constructors = [(Client, args)]
+    if hasattr(Client, "for_testing"):
+        constructors.append((Client.for_testing, (*args, "http://127.0.0.1:8080", None)))
+    for create, required in constructors:
+        for field in ("provider_timeout_seconds", "flow_lifetime_seconds"):
+            for value in (True, False):
+                try:
+                    create(*required, **{field: value})
+                except TypeError as error:
+                    assert field in str(error)
+                else:
+                    raise AssertionError(f"{field} accepted a boolean")
+
+
 def refuse_copies():
     client = Client(
         client_id="id",
@@ -147,5 +162,10 @@ async def main():
         print(json.dumps(value), flush=True)
 
 
+assert (
+    Identity(run="12345678-5", nombres=["Ana"], apellidos=["Soto"]).password_update_required
+    is False
+)
+reject_boolean_durations()
 refuse_copies()
 asyncio.run(main())

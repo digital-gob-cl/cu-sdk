@@ -97,7 +97,7 @@ def export(runtime, destination, candidates):
             for package in packages:
                 copy(package, destination / folder / package.name)
                 if kind == "prod":
-                    dependencies[package.name.removesuffix("-0.2.2.tgz")] = (
+                    dependencies[package.name.removesuffix("-0.2.3.tgz")] = (
                         "file:../../packages/" + package.name
                     )
         (destination / "examples/javascript/package.json").write_text(
