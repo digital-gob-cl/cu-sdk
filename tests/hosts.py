@@ -227,6 +227,24 @@ def exercise(language):
     provider.on_token = deletion_committed
     db = sqlite3.connect(database)
     try:
+        if os.name != "nt":
+            for file in directory.glob("host.sqlite*"):
+                assert file.stat().st_mode & 0o077 == 0, (language, file.name)
+        for method, path, event in (
+            ("POST", "/auth/login", "cu.login.failed"),
+            ("GET", "/auth/logout", "cu.logout.failed"),
+        ):
+            status, headers, _ = request(workers.ports[0], path, method=method)
+            assert status == 405 and headers["Content-Security-Policy"].startswith(
+                "default-src 'none'"
+            )
+            workers.expect_log(headers, event, "RequestRejected")
+        assert request(workers.ports[0], "/", method="TRACE")[0] in (404, 405)
+        status, headers, _ = request(
+            workers.ports[0], "/auth/logout", method="POST", body=b"\xff", origin=workers.origin
+        )
+        assert status == 403
+        workers.expect_log(headers, "cu.logout.failed", "RequestRejected")
         cookie, path, code, state = flow(workers, provider, "slow")
         saved = db.execute("SELECT record FROM flows WHERE key = ?", (digest(state),)).fetchone()[0]
         assert state not in saved
@@ -271,6 +289,19 @@ def exercise(language):
             assert (
                 request(workers.ports[0], "/auth/logout", session, "POST", body, origin)[0] == 403
             )
+        connection = http.client.HTTPConnection("127.0.0.1", workers.ports[0], timeout=15)
+        connection.putrequest("POST", "/auth/logout")
+        for name, value in (
+            ("Origin", workers.origin),
+            ("Origin", "https://attacker.invalid"),
+            ("Content-Type", "application/x-www-form-urlencoded"),
+            ("Cookie", session),
+            ("Content-Length", str(len(f"csrf={csrf}"))),
+        ):
+            connection.putheader(name, value)
+        connection.endheaders(f"csrf={csrf}".encode())
+        assert connection.getresponse().status == 403
+        connection.close()
         commit_failure(db, "sessions")
         status, headers, _ = request(
             workers.ports[0], "/auth/logout", session, "POST", f"csrf={csrf}", workers.origin

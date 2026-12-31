@@ -1,4 +1,6 @@
 import { isSdkError, type Client, type Identity, ErrorCode } from "./index.js";
+// @ts-expect-error The loader has no types.
+import binding from "./binding.cjs";
 
 /** Contains secrets. Keep it on the server and out of logs. */
 export interface PendingFlow {
@@ -149,6 +151,15 @@ export function createFetchHandlers<Context>(
         return response;
       }
       if (operation === "login") {
+        const { headers } = request;
+        if (
+          binding.embeddedLogin(
+            headers.get("sec-fetch-site"),
+            headers.get("sec-fetch-mode"),
+            headers.get("sec-fetch-dest"),
+          )
+        )
+          return respond("Forbidden", 403);
         const login = client.beginLogin();
         const inserted = await store.insert(
           {
@@ -175,7 +186,10 @@ export function createFetchHandlers<Context>(
         if (kind === "rejected") {
           const rejected = result.status;
           if (rejected === 403 || rejected === 413)
-            return respond("Forbidden", rejected);
+            return respond(
+              rejected === 413 ? "Payload too large" : "Forbidden",
+              rejected,
+            );
         }
         // Anything else is a host contract violation: never claim logout.
         if (kind !== "logged-out") throw new TypeError("Invalid logout result");
@@ -211,7 +225,9 @@ export function createFetchHandlers<Context>(
         try {
           identity = await client.completeLogin(callback, flow.record);
         } catch (error) {
-          code = isSdkError(error) ? error.code : "HostUnavailable";
+          // Anything else is a host contract violation, such as a missing record.
+          if (!isSdkError(error)) throw error;
+          code = error.code;
           return providerLogout();
         }
         const result = await onAuthenticated(identity, request, flow.context);

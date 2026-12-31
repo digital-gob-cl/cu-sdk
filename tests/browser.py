@@ -1,14 +1,16 @@
 """Browser regression: plain HTML login, session and protected logout in all hosts."""
 
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
 import shutil
 import sqlite3
 import subprocess
+import threading
 from urllib.parse import urlsplit
 
 from hosts import Workers
 from provider import Provider, SECRET
-from verify import OUT
+from verify import OUT, ROOT
 
 
 def browser(*arguments):
@@ -23,7 +25,45 @@ def browser(*arguments):
     return data["data"]
 
 
+class Page(BaseHTTPRequestHandler):
+    """A page whose <base> names another origin, with a srcdoc frame. The hosts' CSP blocks both."""
+
+    def do_GET(self):
+        base = f"http://localhost:{self.server.server_port}/"
+        kind, body = {
+            "/claveunica.js": ("text/javascript", (ROOT / "web/claveunica.js").read_bytes()),
+            "/auth/session": ("application/json", json.dumps(self.headers["Host"]).encode()),
+        }.get(
+            self.path,
+            ("text/html", f"<base href='{base}'><iframe srcdoc='<p>'></iframe>".encode()),
+        )
+        self.send_response(200)
+        self.send_header("Content-Type", kind)
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+def check_helper():
+    server = ThreadingHTTPServer(("127.0.0.1", 0), Page)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    host = f"127.0.0.1:{server.server_port}"
+    read = f"import('http://{host}/claveunica.js').then(m=>m.getSession())"
+    try:
+        browser("open", f"http://{host}/")
+        for script in (read, f"frames[0].eval({json.dumps(read)})"):
+            assert browser("eval", script)["result"] == host, script
+        print("PASS browser helper: own origin with <base> and in a srcdoc frame", flush=True)
+    finally:
+        browser("close")
+        server.shutdown()
+        server.server_close()
+
+
 def main():
+    check_helper()
     for language in ("bun", "node", "python", "rust"):
         directory = OUT / "browser-contract" / language
         if directory.exists():

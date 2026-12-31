@@ -102,14 +102,16 @@ async function run(input) {
           });
         },
         take(key, time) {
-          return transaction(
-            () =>
-              db
-                .prepare(
-                  "DELETE FROM pending WHERE key = ? AND expires_at > ? RETURNING record, context",
-                )
-                .get(key, time) ?? null,
-          );
+          return transaction(() => {
+            const flow = db
+              .prepare(
+                "DELETE FROM pending WHERE key = ? AND expires_at > ? RETURNING record, context",
+              )
+              .get(key, time);
+            if (flow?.context === "missing-record")
+              return { context: flow.context };
+            return flow ?? null;
+          });
         },
       },
       async onAuthenticated(identity, request, context) {

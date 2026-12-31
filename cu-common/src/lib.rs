@@ -1,5 +1,7 @@
 //! Shared ClaveÚnica types: `Run`, `Identity` and `Error`.
 
+#![forbid(unsafe_code)]
+
 use serde::{Deserialize, Serialize};
 use std::fmt;
 

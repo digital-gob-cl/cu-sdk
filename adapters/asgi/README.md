@@ -62,6 +62,8 @@ Keep flows out of your logs. A read followed by a delete is not atomic, so use a
 - All hooks are async. Run blocking database work with `asyncio.to_thread` or use an async driver.
 - Cookies are complete Set-Cookie values. A new session redirects to `/`.
 - Exceptions in your hooks return 503, without details.
+- A login that another site loads as an image, script or frame returns 403.
+- The handlers set no time limit for reading a body. Set one in your server or proxy.
 - Cancellation never restores a consumed flow. Work you sent to a thread can still finish.
 - The handlers never retry, create sessions, read environment variables or change ClaveÚnica addresses.
 
@@ -70,5 +72,10 @@ The concurrency limit applies per handler instance. Your application owns global
 ### Logging
 
 `on_event` is optional. It receives a read-only mapping with the event, code, status, request ID, timestamp, duration and level. Use a nonblocking sink, such as a bounded queue's `put_nowait`. Errors in the sink never change the response.
+
+`on_event` can be async. The adapter then runs each call as a background task, and the response does not wait for it:
+
+- The adapter does not limit pending tasks. If your function is slow, they accumulate in memory.
+- Events that are still pending when the server stops can be lost.
 
 Keep audit records in your hooks' transactions. Log events, not scopes, cookies, identities or raw exceptions.

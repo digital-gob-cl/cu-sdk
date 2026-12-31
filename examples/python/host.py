@@ -158,6 +158,8 @@ def create_app(
 ):
     if profile not in PROFILES or log_level not in LEVELS:
         raise ValueError("Invalid logging configuration")
+    # SQLite gives its -wal and -shm files the permissions of the database.
+    os.close(os.open(database, os.O_CREAT | os.O_WRONLY, 0o600))
     with closing(sqlite3.connect(database)) as db, db:
         db.executescript((EXAMPLES / "schema.sql").read_text())
 
@@ -244,7 +246,7 @@ def create_app(
             body = await request.body(1024)
         except BodyTooLarge:
             return LogoutResult("rejected", status=413)
-        supplied = parse_qs(body.decode(), keep_blank_values=True).get("csrf", [])
+        supplied = parse_qs(body.decode(errors="replace"), keep_blank_values=True).get("csrf", [])
 
         def invalidate(db):
             value = request.cookie("__Host-cu_session")

@@ -1,6 +1,8 @@
 //! Axum handlers for ClaveÚnica login, callback and logout. The application owns storage,
 //! authorization, sessions and CSRF checks.
 
+#![forbid(unsafe_code)]
+
 use axum::{
     extract::Request,
     http::{HeaderValue, StatusCode, header},
@@ -161,6 +163,15 @@ impl<H: Host> Handlers<H> {
             return Ok(result);
         }
         if operation == "login" {
+            let headers = request.headers();
+            let header = |name| headers.get(name).and_then(|value| value.to_str().ok());
+            if cu_sdk::embedded_login(
+                header("sec-fetch-site"),
+                header("sec-fetch-mode"),
+                header("sec-fetch-dest"),
+            ) {
+                return response(StatusCode::FORBIDDEN, &[], None);
+            }
             let login = match self.client.begin_login() {
                 Ok(login) => login,
                 Err(error) => {

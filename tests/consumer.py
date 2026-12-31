@@ -15,6 +15,7 @@ serial = 0
 
 
 def identity(person):
+    assert str(person) == repr(person) == "Identity([redacted])"
     return {"run": person.run, "nombres": person.nombres, "apellidos": person.apellidos}
 
 

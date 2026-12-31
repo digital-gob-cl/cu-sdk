@@ -85,18 +85,20 @@ def main():
     version = json.loads((ROOT / "sdk-js/package.json").read_text())["version"]
     import tomllib
 
-    assert (
-        tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"]
-        == version
-    )
-    assert (
-        tomllib.loads((ROOT / "sdk-uniffi/pyproject.toml").read_text())["project"]["version"]
-        == version
-    )
-    assert json.loads((ROOT / "web/package.json").read_text())["version"] == version
-    assert "forTesting" not in (args.native_dir / "index.d.ts").read_text(), (
-        "test bindings cannot ship"
-    )
+    # Python removes assert statements under -O, so these raise.
+    versions = {
+        version,
+        tomllib.loads((ROOT / "Cargo.toml").read_text())["workspace"]["package"]["version"],
+        tomllib.loads((ROOT / "sdk-uniffi/pyproject.toml").read_text())["project"]["version"],
+        json.loads((ROOT / "web/package.json").read_text())["version"],
+    }
+    if len(versions) != 1:
+        raise ValueError(f"Package versions differ: {versions}")
+    for file in (args.native_dir / "index.d.ts", *args.native_dir.glob("*.node")):
+        if b"forTesting" in file.read_bytes():
+            raise ValueError(f"Test bindings cannot ship: {file.name}")
+    # An earlier package left here would get a checksum and ship.
+    args.output.mkdir(parents=True)
     pack_npm(args.native_dir, args.output)
     run(
         ["npm", "pack", "--ignore-scripts", "--pack-destination", args.output.resolve()],

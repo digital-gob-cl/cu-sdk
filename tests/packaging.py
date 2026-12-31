@@ -22,7 +22,7 @@ def snippets(document, language):
 
 
 def main():
-    version = "0.2.1"
+    version = "0.2.2"
     javascript = OUT / "prod/consumer/node"
     shutil.copy2(ROOT / "tests/consumer.ts", javascript / "consumer.ts")
     js_readme = (javascript / "node_modules/claveunica-server/README.md").read_text()

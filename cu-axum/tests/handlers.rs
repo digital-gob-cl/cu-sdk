@@ -71,6 +71,7 @@ async fn binding_capacity_and_cancel_preserve_the_pending_flow() {
     ));
     let login = auth.login(Request::new(Body::empty())).await;
     assert_eq!(login.status(), StatusCode::SEE_OTHER);
+    let first_record = store.rows.lock().await.values().next().unwrap().clone();
     let cookie = login.headers()[header::SET_COOKIE]
         .to_str()
         .unwrap()
@@ -125,6 +126,37 @@ async fn binding_capacity_and_cancel_preserve_the_pending_flow() {
     assert_eq!(response.status(), StatusCode::METHOD_NOT_ALLOWED);
     assert_eq!(response.headers()[header::ALLOW], "GET");
     assert_eq!(store.rows.lock().await.len(), 1);
+    // The same requests as SITES in tests/provider.py.
+    for (site, mode, destination, status) in [
+        ("same-site", "no-cors", "image", 403),
+        ("cross-site", "no-cors", "script", 403),
+        ("same-site", "navigate", "iframe", 403),
+        ("cross-site", "navigate", "document", 303),
+        ("cross-site", "navigate", "empty", 303),
+        ("same-origin", "same-origin", "empty", 303),
+        ("none", "navigate", "document", 303),
+    ] {
+        let before = store.rows.lock().await.len();
+        let request = Request::builder()
+            .header("sec-fetch-site", site)
+            .header("sec-fetch-mode", mode)
+            .header("sec-fetch-dest", destination)
+            .body(Body::empty())
+            .unwrap();
+        let response = auth.login(request).await;
+        assert_eq!(
+            response.status().as_u16(),
+            status,
+            "{site} {mode} {destination}"
+        );
+        let started = usize::from(status == 303);
+        assert_eq!(store.rows.lock().await.len(), before + started);
+    }
+    store
+        .rows
+        .lock()
+        .await
+        .retain(|_, record| *record == first_record);
 
     let pending_request = callback();
     let pending_auth = auth.clone();

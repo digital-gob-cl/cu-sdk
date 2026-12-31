@@ -10,7 +10,7 @@ import shutil
 import sqlite3
 import urllib.parse
 
-from provider import SECRET, Provider, digest
+from provider import SECRET, SITES, Provider, digest
 from verify import Consumer, OUT, ROOT
 
 ORIGIN = "https://consumer.example.gob.cl"
@@ -109,6 +109,21 @@ def exercise(kind, language):
                 "cu.logout.failed" if handler == "logout" else "cu.login.failed",
                 "RequestRejected",
             )
+        for site, mode, destination, status in SITES:
+            response = request(
+                headers={
+                    "sec-fetch-site": site,
+                    "sec-fetch-mode": mode,
+                    "sec-fetch-dest": destination,
+                }
+            )
+            assert response["status"] == status, (site, mode, destination)
+            assert len(response["cookies"]) == (status == 303)
+            event(
+                response,
+                "cu.login.started" if status == 303 else "cu.login.failed",
+                None if status == 303 else "RequestRejected",
+            )
         for mode in ("throw", "reject", "pending", "ok"):
             consumers[0].call("log", mode=mode)
             flow("PRIVATE_CONTEXT")
@@ -206,6 +221,7 @@ def exercise(kind, language):
                     body=body,
                 )
                 assert response["status"] == status and not response["cookies"]
+                assert response["body"] == ("Payload too large" if status == 413 else "Forbidden")
                 event(response, "cu.logout.failed", "RequestRejected")
             for malformed in (
                 "rejected-without-status",
@@ -296,7 +312,7 @@ def exercise(kind, language):
                 assert provider.flows[code]["token"] == (
                     0 if mode in ("denial", "expired", "take-failure") else 1
                 )
-            for tag in ("malformed-kind", "malformed-cookies", "cookie-hole"):
+            for tag in ("missing-record", "malformed-kind", "malformed-cookies", "cookie-hole"):
                 pending, code, _ = flow(tag)
                 response = request(**pending)
                 assert (
@@ -305,7 +321,7 @@ def exercise(kind, language):
                     and "location" not in response["headers"]
                 ), tag
                 event(response, "cu.login.failed", "HostUnavailable")
-                assert provider.flows[code]["token"] == 1
+                assert provider.flows[code]["token"] == (0 if tag == "missing-record" else 1)
             first, _, _ = flow("first", "slow")
             second, second_code, second_state = flow("second")
             results = consumers[0].call("race", requests=[first, second])["responses"]

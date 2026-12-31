@@ -37,6 +37,7 @@ A separate read and delete, a per-process mutex or a signed cookie does not guar
 
 - Flow cookie and verifier: 32 bytes of OS randomness each, unpadded base64url. `state` is the cookie's SHA-256, so whoever reads a callback URL, such as in a proxy log, cannot build the cookie. Persist only the state's SHA-256, with a 600-second expiry (`now >= expires_at` is expired). Workers' clocks differ, so accept a record created up to 60 seconds in the future. Its expiry does not move.
 - Cookie `__Host-cu_state`: `Secure; HttpOnly; SameSite=Lax; Path=/; Max-Age=3600`. It outlives the 600-second flow, so a person who returns late is logged out of ClaveÚnica instead of getting a 403. One pending flow per integration; the newest login wins, and a stale tab never clears a newer cookie.
+- The adapters answer 403 to a login that another site loads as an image, script or frame, because its cookie would replace the one of a login in progress. They read the browser's `Sec-Fetch-Site`, `Sec-Fetch-Mode` and `Sec-Fetch-Dest` headers, and accept requests without them. `cu-sdk` holds the rule in a hidden function that only the adapters call. ClaveÚnica refuses frames too. Another site can still open the login as a page.
 - Rust parses the raw `Cookie` header. `read_cookie` trims only space and tab, matches the name byte for byte and refuses a repeated cookie. Browsers keep other whitespace as part of the name, so trimming it would defeat `__Host-`. Adapters and hosts never parse cookies.
 - Compare `state` with the cookie's hash in constant time before any lookup. Reject missing or duplicate parameters. An `error` response never reaches token exchange.
 - Always send S256 PKCE. Whether ClaveÚnica enforces it is a [release gate](#release-gates).
@@ -51,7 +52,7 @@ A separate read and delete, a per-process mutex or a signed cookie does not guar
 | UserInfo | `/openid/userinfo/` | Backend POST with Bearer token |
 | Logout | `/api/v1/accounts/app/logout` | Browser top-level GET to a configured destination |
 
-Every environment uses these endpoints with its own credentials. Published packages cannot override the endpoints, inject an HTTP client or disable certificate validation. Only separate test builds can. Backend calls use TLS 1.2+, follow no redirects, read at most 64 KiB, time out after 10 seconds per call and 20 seconds per login, and never retry a code exchange. Errors never carry provider bodies, tokens, credentials or RUNs. The redirect URI must use HTTPS, avoid loopback addresses and match the registered one byte for byte.
+Every environment uses these endpoints with its own credentials. Published packages cannot override the endpoints, inject an HTTP client or disable certificate validation. Only separate test builds can. Backend calls use rustls with TLS 1.2+ and the root certificates compiled into each package, so a change of roots needs a release and not a system update. They follow no redirects, read at most 64 KiB, time out after 10 seconds per call and 20 seconds per login, and never retry a code exchange. Errors never carry provider bodies, tokens, credentials or RUNs. The redirect URI must use HTTPS, avoid loopback addresses and match the registered one byte for byte.
 
 ### Identity is the RUN from UserInfo
 

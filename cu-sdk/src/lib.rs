@@ -1,5 +1,7 @@
 //! Server-side ClaveÚnica login. Delete each stored flow and commit before completing it.
 
+#![forbid(unsafe_code)]
+
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
 pub use cu_common::{Error, Identity, Run};
 use rand::{TryRngCore, rngs::OsRng};
@@ -174,6 +176,16 @@ pub fn read_cookie<'a>(headers: impl IntoIterator<Item = &'a [u8]>, name: &str) 
         .and_then(|value| std::str::from_utf8(value).ok())
 }
 
+/// Whether another site loads the login as an image, script or frame, from the request's
+/// `Sec-Fetch-Site`, `Sec-Fetch-Mode` and `Sec-Fetch-Dest` headers. Its cookie would replace the
+/// one of a login in progress. A service worker sends a real navigation with an empty destination.
+#[doc(hidden)]
+pub fn embedded_login(site: Option<&str>, mode: Option<&str>, destination: Option<&str>) -> bool {
+    matches!(site, Some("cross-site" | "same-site"))
+        && (mode != Some("navigate")
+            || matches!(destination, Some("iframe" | "frame" | "embed" | "object")))
+}
+
 fn state_valid(value: &str) -> bool {
     value.len() == 43
         && URL_SAFE_NO_PAD
@@ -193,7 +205,8 @@ fn checked_url(value: &str, field: &'static str, test: bool) -> Result<Url, Erro
             || host
                 .trim_matches(['[', ']'])
                 .parse::<std::net::IpAddr>()
-                .is_ok_and(|ip| ip.to_canonical().is_loopback())
+                .map(|ip| ip.to_canonical())
+                .is_ok_and(|ip| ip.is_loopback() || ip.is_unspecified())
     });
     if url.host().is_none() {
         return Err(invalid("InvalidUrl"));
@@ -245,22 +258,27 @@ impl Client {
                 });
             }
         }
+        // A space, a no-break space from a pasted value and an editor's byte order mark.
+        let edge = [' ', '\u{a0}', '\u{feff}'];
         for (field, value, limit) in [
             ("client_id", config.client_id.as_str(), 1024),
             ("client_secret", secret.expose_secret().as_str(), 4096),
         ] {
-            if value.is_empty() || value.len() > limit {
-                return Err(Error::InvalidConfiguration {
-                    field,
-                    reason: if value.is_empty() {
-                        "Required"
-                    } else {
-                        "TooLong"
-                    },
-                });
-            }
+            let reason = if value.is_empty() {
+                "Required"
+            } else if value.len() > limit {
+                "TooLong"
+            } else if value.bytes().any(|b| b.is_ascii_control()) {
+                "ControlCharacter"
+            } else if value.starts_with(edge) || value.ends_with(edge) {
+                "SurroundingSpace"
+            } else {
+                continue;
+            };
+            return Err(Error::InvalidConfiguration { field, reason });
         }
         if !config.cookie_name.starts_with("__Host-")
+            || config.cookie_name == "__Host-"
             || config.cookie_name.len() > 64
             || !config
                 .cookie_name
@@ -280,6 +298,10 @@ impl Client {
                 })?,
         );
         let http = reqwest::Client::builder()
+            // Another crate can enable reqwest's native TLS or system roots, which become defaults.
+            .use_rustls_tls()
+            .tls_built_in_root_certs(false)
+            .tls_built_in_webpki_certs(true)
             .redirect(reqwest::redirect::Policy::none())
             .retry(reqwest::retry::never())
             .https_only(!test)
@@ -517,10 +539,7 @@ impl Client {
             ("code_verifier", record.verifier.as_str()),
         ]);
         let (status, body) = self.answer(request).await?;
-        if !(200..300).contains(&status) {
-            if !(400..500).contains(&status) {
-                return Err(Error::ProviderUnavailable);
-            }
+        if status >= 400 {
             let value: serde_json::Value = serde_json::from_slice(&body).unwrap_or_default();
             return Err(match value["error"].as_str() {
                 Some("invalid_grant") => Error::CodeRejected,
@@ -534,7 +553,10 @@ impl Client {
             token_type: String,
         }
         let token: Token = serde_json::from_slice(&body).map_err(|_| Error::InvalidResponse)?;
-        if token.access_token.is_empty() || !token.token_type.eq_ignore_ascii_case("bearer") {
+        if token.access_token.is_empty()
+            || !token.access_token.bytes().all(|b| b.is_ascii_graphic())
+            || !token.token_type.eq_ignore_ascii_case("bearer")
+        {
             return Err(Error::InvalidResponse);
         }
         let (status, body) = self
@@ -544,16 +566,13 @@ impl Client {
                     .bearer_auth(&token.access_token),
             )
             .await?;
-        if !(200..300).contains(&status) {
-            return Err(if (400..500).contains(&status) {
-                Error::ProviderRejected
-            } else {
-                Error::ProviderUnavailable
-            });
+        if status >= 400 {
+            return Err(Error::ProviderRejected);
         }
         Identity::from_userinfo(&body)
     }
 
+    /// Returns only 2xx and 4xx answers. An error page of any size means the provider is unavailable.
     async fn answer(
         &self,
         request: reqwest::RequestBuilder,
@@ -563,6 +582,9 @@ impl Client {
             .await
             .map_err(|_| Error::ProviderUnavailable)?;
         let status = response.status().as_u16();
+        if !matches!(status, 200..300 | 400..500) {
+            return Err(Error::ProviderUnavailable);
+        }
         if response
             .content_length()
             .is_some_and(|length| length > MAX_RESPONSE as u64)

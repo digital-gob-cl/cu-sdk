@@ -307,3 +307,13 @@ pub fn validate_run(env: &Env, value: String) -> Result<String> {
         .map(String::from)
         .map_err(|value| error(env, value))
 }
+
+/// Only for fetch.ts. index.js does not export it.
+#[napi(strict, skip_typescript)]
+pub fn embedded_login(
+    site: Option<String>,
+    mode: Option<String>,
+    destination: Option<String>,
+) -> bool {
+    cu_sdk::embedded_login(site.as_deref(), mode.as_deref(), destination.as_deref())
+}

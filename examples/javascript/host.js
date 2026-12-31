@@ -1,7 +1,7 @@
 import { Client, isSdkError, readCookie } from "claveunica-server";
 import { createFetchHandlers } from "claveunica-server/fetch";
 import { randomBytes, createHash, timingSafeEqual } from "node:crypto";
-import { readFileSync } from "node:fs";
+import { closeSync, openSync, readFileSync } from "node:fs";
 
 const DB = globalThis.Bun
   ? (await import("bun:sqlite")).Database
@@ -167,6 +167,8 @@ export function createHost({
 }) {
   if (!profiles.includes(profile) || !levels.includes(logLevel))
     throw new Error("Invalid logging configuration");
+  // SQLite gives its -wal and -shm files the permissions of the database.
+  closeSync(openSync(database, "a", 0o600));
   const db = new DB(database);
   db.exec("PRAGMA busy_timeout = 5000");
   db.exec(readFileSync(new URL("../schema.sql", import.meta.url), "utf8"));

@@ -10,7 +10,7 @@ from urllib.parse import parse_qs, urlencode, urlsplit
 
 from claveunica import Client
 from claveunica_asgi import Handlers, LoginResult, LogoutResult, StoredFlow
-from provider import CLIENT_ID, SECRET, Provider, digest
+from provider import CLIENT_ID, SECRET, SITES, Provider, digest
 
 
 async def exercise(database, provider):
@@ -127,11 +127,43 @@ async def exercise(database, provider):
     ):
         result = await call(handler, wrong)
         assert result["status"] == 405 and dict(result["headers"])[b"allow"] == allowed
+    for site, mode, destination, status in SITES:
+        result = await call(
+            auth.login,
+            headers=[
+                (b"sec-fetch-site", site.encode()),
+                (b"sec-fetch-mode", mode.encode()),
+                (b"sec-fetch-dest", destination.encode()),
+            ],
+        )
+        assert result["status"] == status, (site, mode, destination)
+        assert (b"set-cookie" in dict(result["headers"])) == (status == 303)
+    with connect() as db:
+        db.execute("DELETE FROM pending")
     # A str is iterable: without validation it would become one Set-Cookie per character.
     logout_result = LogoutResult("logged-out", "__Host-app=")
     malformed = await call(auth.logout, "POST")
     assert malformed["status"] == 503 and b"set-cookie" not in dict(malformed["headers"])
     assert b"location" not in dict(malformed["headers"])
+    for control in ("\r", "\0", "\x01", "\x7f"):
+        logout_result = LogoutResult("logged-out", (f"__Host-app={control}",))
+        malformed = await call(auth.logout, "POST")
+        assert malformed["status"] == 503 and events[-1]["code"] == "HostUnavailable"
+    logout_result = LogoutResult("logged-out", (" __Host-app=a b; Path=/\t",))
+    trimmed = await call(auth.logout, "POST")
+    assert (b"set-cookie", b"__Host-app=a b; Path=/") in trimmed["headers"]
+    awaited = []
+
+    async def log_later(event):
+        await asyncio.sleep(0)
+        awaited.append(event["code"])
+        raise RuntimeError("LOGGER_SECRET_SENTINEL")
+
+    auth.on_event = log_later
+    await call(auth.login, "POST")
+    await asyncio.sleep(0.05)
+    assert awaited == ["RequestRejected"]
+    auth.on_event = log
     logout_result = LogoutResult("rejected")
     blocked = "insert"
     task = asyncio.create_task(call(auth.login, headers=[(b"x-workspace", b"PRIVATE_CONTEXT_A")]))
@@ -191,6 +223,7 @@ async def exercise(database, provider):
             raise AssertionError("cancellation ignored")
         except asyncio.CancelledError:
             pass
+        assert events[-1]["code"] == "HostUnavailable"
         with connect() as db:
             assert db.execute("SELECT count(*) FROM pending").fetchone()[0] == 1
         blocked = None

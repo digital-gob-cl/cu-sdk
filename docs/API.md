@@ -30,6 +30,8 @@ Configuration errors set `field` and `reason`. Rust exposes them as methods, Pyt
 | --- | --- |
 | `Required` | Supply the named credential/URL. |
 | `TooLong` | Check credential injection: client ID limit 1,024 bytes; secret limit 4,096 bytes. |
+| `ControlCharacter` | Remove line breaks and other control characters from the credential, such as the newline at the end of a secret file. |
+| `SurroundingSpace` | Remove the space or byte order mark (BOM) at the start or end of the credential. |
 | `TooMany` | Configure at most eight logout destinations, including the default. |
 | `InvalidUrl`, `NonCanonicalUrl` | Use the exact registered absolute URL, including its path. The SDK does not normalize it. |
 | `ForbiddenUrlComponent` | Remove userinfo, query or fragment from the configured destination. |

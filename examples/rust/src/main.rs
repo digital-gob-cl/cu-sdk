@@ -136,7 +136,7 @@ fn configuration() -> Result<Configuration, Box<dyn std::error::Error>> {
 
 fn log_request(
     host: &Host,
-    operation: &str,
+    event: &str,
     code: Option<&str>,
     status: u16,
     request_id: &str,
@@ -151,7 +151,7 @@ fn log_request(
     });
     let level = if status >= 500 {
         3
-    } else if operation == "request" {
+    } else if event == "http.request" {
         0
     } else if code.is_some() {
         2
@@ -161,25 +161,6 @@ fn log_request(
     if level < host.log_level {
         return;
     }
-    let event = if operation == "request" {
-        "http.request".into()
-    } else {
-        format!(
-            "cu.{}.{}",
-            if operation == "callback" {
-                "login"
-            } else {
-                operation
-            },
-            if code.is_some() {
-                "failed"
-            } else if operation == "login" {
-                "started"
-            } else {
-                "succeeded"
-            }
-        )
-    };
     let _ = writeln!(
         std::io::stderr().lock(),
         "{}",
@@ -283,9 +264,6 @@ async fn handle(
     request: Request,
 ) -> Response {
     let started = Instant::now();
-    let Ok(mut request_id) = random() else {
-        return StatusCode::SERVICE_UNAVAILABLE.into_response();
-    };
     let closing = must_close_claveunica(
         &host,
         request.method(),
@@ -293,13 +271,6 @@ async fn handle(
         request.headers(),
     )
     .await;
-    let operation = match (request.method().as_str(), request.uri().path()) {
-        ("GET", "/auth/login") if closing == Ok(false) => "login",
-        ("GET", "/auth/callback") => "callback",
-        ("POST", "/auth/logout") => "logout",
-        _ => "request",
-    };
-    let mut code = None;
     let mut response = match request.uri().path() {
         _ if closing == Ok(true) => redirect(&host.client.logout_url(), &[session_cookie("", 0)]),
         _ if closing.is_err() => StatusCode::SERVICE_UNAVAILABLE.into_response(),
@@ -310,18 +281,17 @@ async fn handle(
             .await
             .unwrap_or_else(IntoResponse::into_response),
     };
+    let status = response.status().as_u16();
+    // cu-axum already set the headers of its own responses.
     if let Some(event) = response.extensions().get::<AuthEvent>() {
-        code = event.code;
-        request_id.clone_from(&event.request_id);
+        let id = &event.request_id;
+        log_request(&host, event.event, event.code, status, id, started);
+        return response;
     }
-    log_request(
-        &host,
-        operation,
-        code,
-        response.status().as_u16(),
-        &request_id,
-        started,
-    );
+    let Ok(request_id) = random() else {
+        return StatusCode::SERVICE_UNAVAILABLE.into_response();
+    };
+    log_request(&host, "http.request", None, status, &request_id, started);
     let headers = response.headers_mut();
     headers.insert("X-Request-ID", HeaderValue::from_str(&request_id).unwrap());
     headers.insert(header::CACHE_CONTROL, HeaderValue::from_static("no-store"));
@@ -502,11 +472,8 @@ impl cu_axum::Host for Host {
     }
 
     async fn on_logout(&self, request: Request) -> Result<LogoutResult, HostError> {
-        if request
-            .headers()
-            .get(header::ORIGIN)
-            .and_then(|v| v.to_str().ok())
-            != Some(&self.origin)
+        let origins = request.headers().get_all(header::ORIGIN);
+        if !origins.iter().eq([&self.origin])
             || !request
                 .headers()
                 .get(header::CONTENT_TYPE)
@@ -598,9 +565,13 @@ async fn run() -> Result<(), Box<dyn std::error::Error>> {
     };
     #[cfg(not(cu_test))]
     let client = Client::new(config, secret)?;
+    // SQLite gives its -wal and -shm files the permissions of the database.
+    let mut file = std::fs::OpenOptions::new();
+    #[cfg(unix)]
+    std::os::unix::fs::OpenOptionsExt::mode(&mut file, 0o600);
+    file.create(true).append(true).open(&settings.database)?;
     let options = SqliteConnectOptions::new()
         .filename(settings.database)
-        .create_if_missing(true)
         .journal_mode(SqliteJournalMode::Wal)
         .synchronous(SqliteSynchronous::Full)
         .busy_timeout(Duration::from_secs(5));

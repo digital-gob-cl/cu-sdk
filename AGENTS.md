@@ -26,7 +26,7 @@
 ## Commits
 
 - Agents are welcome; commits use the main user's Git identity for both author and committer. Confirm that identity rather than falling back to an agent account or inventing a name/email.
-- Omit attribution metadata: no agent authors, `Co-authored-by`, `Amp-Thread-ID`, generated-by signatures or other trailers. Preserve legally required source/license notices; this rule concerns commit attribution.
+- Omit attribution metadata: no agent authors, `Co-authored-by`, `Amp-Thread-ID`, generated-by signatures or other trailers. Preserve legally required source/license notices; this rule concerns commit attribution. Dependabot is the exception: its pull requests keep its own author and trailers.
 - Make each commit atomic: one independently reviewable change with its tests and necessary documentation. Separate behavior-preserving extraction/refactoring from behavior changes.
 - Keep messages extremely concise and searchable: an imperative subject naming the behavior or component, such as `Reject replayed ClaveÚnica callbacks`. Add a short body only when the reason is not clear from the change.
 - Commit only when the exact tree passes all required formatting, lint and test checks. Do not commit a known-red intermediate state, skip/weaken checks to get green, or call missing/skipped suites passing. Follow the documentation-only checks in CODESTYLE when no code changes.

@@ -28,7 +28,14 @@ const failure = (error) => {
   };
 };
 
+const hostile = new Error("ordinary");
+Object.defineProperty(hostile, "name", {
+  get() {
+    throw new Error("getter");
+  },
+});
 for (const value of [
+  hostile,
   null,
   undefined,
   {},

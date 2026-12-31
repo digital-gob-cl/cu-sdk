@@ -41,9 +41,10 @@ def build(kind, release=False):
     if kind == "test":
         env["RUSTFLAGS"] = env.get("RUSTFLAGS", "") + " --cfg cu_test"
     else:
-        assert "cu_test" not in env.get("RUSTFLAGS", ""), (
-            "production build must not enable test API"
-        )
+        # Cargo also reads CARGO_BUILD_RUSTFLAGS and CARGO_TARGET_<TRIPLE>_RUSTFLAGS.
+        for name, value in env.items():
+            if name.endswith("RUSTFLAGS") and "cu_test" in value:
+                raise ValueError(f"{name} enables the test API in a production build")
     env["CARGO_TARGET_DIR"] = str(ROOT / ("target/instrumented" if kind == "test" else "target"))
     destination = OUT / kind
     js = destination / "js"
@@ -126,8 +127,8 @@ def install(kind):
     (adapter_wheel,) = (destination / "adapters").glob("*.whl")
     run([python, "-m", "pip", "install", "--no-index", "--no-deps", adapter_wheel])
     run([python, "-m", "pip", "install", "uvicorn==0.34.3"])
-    package = destination / "claveunica-server-0.2.1.tgz"
-    natives = list(destination.glob("claveunica-server-*-0.2.1.tgz"))
+    package = destination / "claveunica-server-0.2.2.tgz"
+    natives = list(destination.glob("claveunica-server-*-0.2.2.tgz"))
     assert len(natives) == 1, "one native npm prebuild per tested target"
     for runtime in ("node", "bun"):
         directory = consumer / runtime
@@ -287,10 +288,6 @@ def check(consumer, provider=None):
     )
     for invalid in (
         "http://example.gob.cl/auth",
-        "https://localhost/auth",
-        "https://127.0.0.1/auth",
-        "https://localhost./auth",
-        "https://x.localhost/auth",
         "https://example.gob.cl/auth?x=1",
         "https://example.gob.cl/auth#x",
         "https://user@example.gob.cl/auth",
@@ -302,6 +299,10 @@ def check(consumer, provider=None):
         ({"clientId": ""}, "client_id", "Required"),
         ({"secret": ""}, "client_secret", "Required"),
         ({"secret": "CONFIG_VALUE_SENTINEL" * 300}, "client_secret", "TooLong"),
+        ({"clientId": "CONFIG_VALUE_SENTINEL\x7f"}, "client_id", "ControlCharacter"),
+        ({"secret": "CONFIG_VALUE_SENTINEL\n"}, "client_secret", "ControlCharacter"),
+        ({"clientId": "CONFIG_VALUE_SENTINEL "}, "client_id", "SurroundingSpace"),
+        ({"secret": "\ufeffCONFIG_VALUE_SENTINEL"}, "client_secret", "SurroundingSpace"),
         ({"redirect": ""}, "redirect_uri", "Required"),
         ({"redirect": "CONFIG_VALUE_SENTINEL"}, "redirect_uri", "InvalidUrl"),
         (
@@ -314,6 +315,12 @@ def check(consumer, provider=None):
             "redirect_uri",
             "LoopbackNotAllowed",
         ),
+        ({"redirect": "https://127.0.0.1/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://localhost./auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://x.localhost/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://0.0.0.0/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://[::]/auth"}, "redirect_uri", "LoopbackNotAllowed"),
+        ({"redirect": "https://[::ffff:0:0]/auth"}, "redirect_uri", "LoopbackNotAllowed"),
         (
             {"redirect": "https://example.gob.cl/auth?CONFIG_VALUE_SENTINEL"},
             "redirect_uri",
@@ -330,6 +337,7 @@ def check(consumer, provider=None):
             "OriginMismatch",
         ),
         ({"cookieName": "CONFIG_VALUE_SENTINEL"}, "cookie_name", "InvalidCookieName"),
+        ({"cookieName": "__Host-"}, "cookie_name", "InvalidCookieName"),
     ):
         result = new(consumer, **override)
         assert (result.get("error"), result.get("field"), result.get("reason")) == (

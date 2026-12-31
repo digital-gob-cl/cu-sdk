@@ -132,7 +132,7 @@ The handlers accept GET for login and callback, and POST for logout. They run on
 | `store.insert(flow, request)` | Saves `flow.key`, the sensitive `flow.record` and `flow.expiresAt` (Unix seconds) without overwriting, plus any context. Resolves `true` **after commit**, `false` when full or in conflict, and throws on storage failure. |
 | `store.take(key, now)` | Deletes and returns `{ record, context }` in one atomic operation, only if unexpired, and resolves **after commit**. Returns `null` when unavailable. A read followed by a delete is not atomic. |
 | `onAuthenticated(identity, request, context)` | Authorizes the person and commits your session and audit transaction. Returns `{ kind: "session", cookies: [...] }`, `{ kind: "identity-only" }` or `{ kind: "denied" }`. A session redirects to `/`; the other outcomes log out of ClaveÚnica. Cookies are complete Set-Cookie values for your session. |
-| `onLogout(request)` | Checks the exact origin and your CSRF token, then commits the invalidation. Returns `{ kind: "logged-out", cookies: [...] }` or `{ kind: "rejected", status: 403 }` (413 for oversized input). Throws when the commit fails or is uncertain. |
+| `onLogout(request)` | Checks the exact origin and your CSRF token, then commits the invalidation. Stops reading the body at a limit you set, because `request.text()` loads all of it first. Returns `{ kind: "logged-out", cookies: [...] }` or `{ kind: "rejected", status: 403 }` (413 for oversized input). Throws when the commit fails or is uncertain. |
 | `maxConcurrentCallbacks` | Sets how many callbacks one instance handles at once. Extra callbacks get 503 and keep their flow. Set global rate limits, quotas and cleanup separately. |
 
 The context comes from the browser that **started** the login. Check the session in `request` before you change an existing account, and never read the context from the login URL.
@@ -140,6 +140,7 @@ The context comes from the browser that **started** the login. Check the session
 ### Responses
 
 - A missing, mismatched or repeated flow cookie, or a malformed callback, returns 403 and leaves other flows untouched.
+- A login that another site loads as an image, script or frame returns 403.
 - A failure in your store or hooks returns 503, without cookies or redirects.
 - Provider errors and expired flows follow the [logout outcomes](https://github.com/digital-gob-cl/cu-sdk/blob/main/docs/ADR.md#logout-is-a-hostbrowser-operation-not-a-backend-http-call).
 

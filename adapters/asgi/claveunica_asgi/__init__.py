@@ -1,13 +1,15 @@
 """ASGI handlers for ClaveÚnica login, callback and logout."""
 
+import asyncio
 from collections.abc import Awaitable, Callable
 from dataclasses import dataclass, field
+import inspect
 import secrets
 import time
 from types import MappingProxyType
 from typing import Any, Generic, Literal, Protocol, TypeVar
 
-from claveunica import Client, Identity, SdkError, read_cookie
+from claveunica import Client, Identity, SdkError, _embedded_login, read_cookie
 
 C = TypeVar("C")
 
@@ -91,7 +93,7 @@ def _cookies(value) -> tuple[str, ...]:
 class Handlers(Generic[C]):
     """ASGI apps for login, callback and logout. Create them on the serving event loop.
 
-    Hooks are async and commit before returning. on_event must not block.
+    Hooks are async and commit before returning. on_event may be async, and must not block.
     """
 
     def __init__(
@@ -102,15 +104,21 @@ class Handlers(Generic[C]):
         on_authenticated: Callable[[Identity, Request, C], Awaitable[LoginResult]],
         on_logout: Callable[[Request], Awaitable[LogoutResult]],
         max_concurrent_callbacks: int,
-        on_event: Callable[[Any], None] | None = None,
+        on_event: Callable[[Any], Awaitable[None] | None] | None = None,
     ):
         if type(max_concurrent_callbacks) is not int or max_concurrent_callbacks < 1:
             raise ValueError("max_concurrent_callbacks must be a positive integer")
         self.client, self.store = client, store
         self.on_authenticated, self.on_logout = on_authenticated, on_logout
         self.on_event = on_event
+        self.logging: set[asyncio.Future] = set()
         self.limit, self.in_flight = max_concurrent_callbacks, 0
         self.clear_cookie = client.clear_cookie()
+
+    def _logged(self, task):
+        self.logging.discard(task)
+        if not task.cancelled():
+            task.exception()  # Mark it as read, or asyncio prints it with its details.
 
     async def login(self, scope, receive, send):
         await self._handle("login", scope, receive, send)
@@ -140,12 +148,13 @@ class Handlers(Generic[C]):
                 ("x-content-type-options", "nosniff"),
                 ("x-request-id", request_id),
             ]
-            headers += [("set-cookie", cookie) for cookie in cookies]
+            # Servers such as uvicorn drop a response whose header has whitespace at an edge.
+            headers += [("set-cookie", cookie.strip(" \t")) for cookie in cookies]
             if location is not None:
                 headers.append(("location", location))
             if allow is not None:
                 headers.append(("allow", allow))
-            if any("\r" in v or "\n" in v or "\0" in v for _, v in headers):
+            if any(c < " " and c != "\t" or c == "\x7f" for _, v in headers for c in v):
                 raise ValueError("Invalid response header")
             encoded = [(k.encode("ascii"), v.encode("latin-1")) for k, v in headers]
             status = result
@@ -161,6 +170,12 @@ class Handlers(Generic[C]):
                 return response(405, allow=method)
             request = Request(scope, receive)
             if operation == "login":
+                if _embedded_login(
+                    request.header("sec-fetch-site"),
+                    request.header("sec-fetch-mode"),
+                    request.header("sec-fetch-dest"),
+                ):
+                    return response(403)
                 login = self.client.begin_login()
                 if not await self.store.insert(
                     PendingFlow(login.storage_key(), login.server_record(), login.expires_at()),
@@ -220,7 +235,8 @@ class Handlers(Generic[C]):
             await send(result)
             await send({"type": "http.response.body", "body": b""})
         finally:
-            code = code or ("RequestRejected" if status >= 400 else None)
+            if code is None and status >= 400:
+                code = "HostUnavailable" if status >= 500 else "RequestRejected"
             event = {
                 "timestamp_ms": int(time.time() * 1000),
                 "level": "error" if status >= 500 else "warn" if code else "info",
@@ -232,6 +248,11 @@ class Handlers(Generic[C]):
             }
             try:
                 if self.on_event:
-                    self.on_event(MappingProxyType(event))
+                    result = self.on_event(MappingProxyType(event))
+                    if inspect.isawaitable(result):
+                        # The event loop only keeps weak references to its tasks.
+                        task = asyncio.ensure_future(result)
+                        self.logging.add(task)
+                        task.add_done_callback(self._logged)
             except Exception:
                 pass
