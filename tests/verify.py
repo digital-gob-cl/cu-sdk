@@ -676,6 +676,14 @@ def main():
         from asgi import exercise as exercise_asgi
 
         exercise_asgi(kind)
+        if kind == "test":
+            python = (
+                OUT
+                / kind
+                / "consumer/venv"
+                / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
+            )
+            run([python, ROOT / "tests/sync_worker.py"])
     (OUT / "results.json").write_text(json.dumps(results, indent=2) + "\n")
 
 

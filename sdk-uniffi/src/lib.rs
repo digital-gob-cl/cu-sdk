@@ -1,7 +1,8 @@
 //! Ownership and type conversion only; authentication is implemented by cu-sdk.
 
-use std::sync::{Arc, Mutex};
+use std::sync::{Arc, LazyLock, Mutex};
 use std::time::Duration;
+use tokio::runtime::{Builder, Runtime};
 use zeroize::Zeroizing;
 
 uniffi::setup_scaffolding!();
@@ -222,6 +223,24 @@ impl Client {
             apellidos: result.identity.apellidos,
             password_update_required: result.password_update_required,
         })
+    }
+
+    /// Blocking equivalent of `complete_login` for synchronous workers. Use only after fork.
+    pub fn complete_login_sync(
+        &self,
+        callback: Arc<Callback>,
+        server_record: String,
+    ) -> Result<Identity, SdkError> {
+        static RUNTIME: LazyLock<std::io::Result<Runtime>> = LazyLock::new(|| {
+            Builder::new_multi_thread()
+                .worker_threads(1)
+                .enable_all()
+                .build()
+        });
+        let runtime = RUNTIME
+            .as_ref()
+            .map_err(|_| cu_sdk::Error::ProviderUnavailable)?;
+        runtime.block_on(self.complete_login(callback, server_record))
     }
 
     /// Logout URL for the browser. End the application's session first.

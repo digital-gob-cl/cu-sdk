@@ -501,6 +501,7 @@ version = "0.2.2"
 dependencies = [
  "cu-sdk",
  "thiserror",
+ "tokio",
  "uniffi",
  "zeroize",
 ]

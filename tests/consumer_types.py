@@ -21,6 +21,7 @@ assert_type(login.expires_at(), int)
 assert_type(login.server_record(), str)
 assert_type(validate_run("12345678-5"), str)
 callback = assert_type(client.bind_callback_from_cookies("", b""), Callback)
+assert_type(client.complete_login_sync(callback, login.server_record()), Identity)
 assert_type(read_cookie(b"__Host-app=value", "__Host-app"), str | None)
 
 

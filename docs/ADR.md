@@ -82,7 +82,9 @@ Never use fetch, iframes or popups for provider logout.
 
 ## Bindings and distribution
 
-Python uses UniFFI 0.33 or later with maturin. Earlier versions stall the event loop on long arguments. Bun and Node use one NAPI-RS package with per-platform prebuilds. Installing never requires Rust or compiles code. The loader is handwritten. A generated one also names packages this project does not publish, and Bun downloads and runs such a name if someone registers it. NAPI-RS supports Bun only as best effort, so this project tests Bun itself and its failures block a release. Network calls are async only. The required targets are Linux glibc and Alpine/musl on x64 and ARM64, macOS x64 and ARM64, and Windows x64, as defined in [CI](../.github/workflows/ci.yml).
+Python uses UniFFI 0.33 or later with maturin. Earlier versions stall the event loop on long arguments. For synchronous WSGI workers, `complete_login_sync` drives the same Rust future on a runtime initialized after fork. Never share a live client across a fork.
+
+Bun and Node use one async NAPI-RS package with per-platform prebuilds. Installing never requires Rust or compiles code. The loader is handwritten. A generated one also names packages this project does not publish, and Bun downloads and runs such a name if someone registers it. NAPI-RS supports Bun only as best effort, so this project tests Bun itself and its failures block a release. The required targets are Linux glibc and Alpine/musl on x64 and ARM64, macOS x64 and ARM64, and Windows x64, as defined in [CI](../.github/workflows/ci.yml).
 
 All packages share one version. **License: Apache-2.0**, replacing MIT on 2026-11-30. It grants no right to the [ClaveÚnica name or logo](../README.md#licencia-y-marca).
 
