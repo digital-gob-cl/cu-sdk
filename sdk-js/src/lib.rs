@@ -162,6 +162,8 @@ pub struct Identity {
     pub run: String,
     pub nombres: Vec<String>,
     pub apellidos: Vec<String>,
+    /// Optional for existing TypeScript literals. The SDK always returns a boolean.
+    pub password_update_required: Option<bool>,
 }
 
 #[napi]
@@ -275,16 +277,17 @@ impl Client {
         env.spawn_future_with_callback(
             async move {
                 Ok(match callback {
-                    Ok(callback) => client.complete_login(callback, &record).await,
+                    Ok(callback) => client.complete_login_with_details(callback, &record).await,
                     Err(error) => Err(error),
                 })
             },
             |env, result| {
                 result
-                    .map(|identity| Identity {
-                        run: identity.run.into(),
-                        nombres: identity.nombres,
-                        apellidos: identity.apellidos,
+                    .map(|login| Identity {
+                        run: login.identity.run.into(),
+                        nombres: login.identity.nombres,
+                        apellidos: login.identity.apellidos,
+                        password_update_required: Some(login.password_update_required),
                     })
                     .map_err(|value| error(env, value))
             },

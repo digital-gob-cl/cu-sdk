@@ -3,7 +3,7 @@
 #![forbid(unsafe_code)]
 
 use base64::{Engine, engine::general_purpose::URL_SAFE_NO_PAD};
-pub use cu_common::{Error, Identity, Run};
+pub use cu_common::{Error, Identity, LoginDetails, Run};
 use rand::{TryRngCore, rngs::OsRng};
 use secrecy::{ExposeSecret, SecretString};
 use serde::{Deserialize, Serialize};
@@ -598,6 +598,19 @@ impl Client {
         callback: Callback,
         server_record: &str,
     ) -> Result<Identity, Error> {
+        Ok(self
+            .complete_login_with_details(callback, server_record)
+            .await?
+            .identity)
+    }
+
+    /// Use instead of [`Self::complete_login`] when the host needs account requirements.
+    /// Atomically delete the stored flow and commit before calling either method.
+    pub async fn complete_login_with_details(
+        &self,
+        callback: Callback,
+        server_record: &str,
+    ) -> Result<LoginDetails, Error> {
         if server_record.len() > 4096 {
             return Err(Error::InvalidStoredLogin);
         }
@@ -623,7 +636,11 @@ impl Client {
             .map_err(|_| Error::ProviderUnavailable)?
     }
 
-    async fn exchange(&self, callback: &Callback, record: &StoredLogin) -> Result<Identity, Error> {
+    async fn exchange(
+        &self,
+        callback: &Callback,
+        record: &StoredLogin,
+    ) -> Result<LoginDetails, Error> {
         let code = callback.code.as_ref().ok_or(Error::InvalidCallback)?;
         let request = self.http.post(self.endpoint("/openid/token/")).form(&[
             ("client_id", self.config.client_id.as_str()),
@@ -665,7 +682,7 @@ impl Client {
         if status >= 400 {
             return Err(Error::ProviderRejected);
         }
-        Identity::from_userinfo(&body)
+        LoginDetails::from_userinfo(&body)
     }
 
     /// Returns only 2xx and 4xx answers. An error page of any size means the provider is unavailable.

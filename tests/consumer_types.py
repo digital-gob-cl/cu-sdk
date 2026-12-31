@@ -28,6 +28,7 @@ async def complete() -> Identity:
     identity = assert_type(await client.complete_login(callback, login.server_record()), Identity)
     assert_type(identity.run, str)
     assert_type(identity.nombres, list[str])
+    assert_type(identity.password_update_required, bool)
     return identity
 
 

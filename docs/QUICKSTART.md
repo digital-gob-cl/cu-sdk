@@ -102,6 +102,11 @@ let identity = client.complete_login(callback, &record).await?;
 - `identity.run` es el RUN validado. Decide si esa persona tiene acceso a tu servicio.
 - Crea tu propia sesión y borra la cookie del flujo con `client.clear_cookie()`.
 
+Si necesitas saber si la persona debe actualizar su contraseña, en Rust usa
+`complete_login_with_details` **en lugar de** `complete_login`. El resultado incluye `identity` y
+`password_update_required`. En Python, consulta `identity.password_update_required`.
+En JavaScript, consulta `identity.passwordUpdateRequired`.
+
 Si ClaveÚnica o tu aplicación rechaza a la persona, redirige al navegador a `client.logout_url()`
 sin crear una sesión. Así cierras también su sesión en ClaveÚnica.
 

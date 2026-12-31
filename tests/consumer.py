@@ -7,7 +7,7 @@ import json
 import pickle
 import sys
 
-from claveunica import Client, ErrorCode, SdkError, read_cookie, validate_run
+from claveunica import Client, ErrorCode, Identity, SdkError, read_cookie, validate_run
 
 clients = {}
 callbacks = {}
@@ -16,7 +16,12 @@ serial = 0
 
 def identity(person):
     assert str(person) == repr(person) == "Identity([redacted])"
-    return {"run": person.run, "nombres": person.nombres, "apellidos": person.apellidos}
+    return {
+        "run": person.run,
+        "nombres": person.nombres,
+        "apellidos": person.apellidos,
+        "password_update_required": person.password_update_required,
+    }
 
 
 def failure(error):
@@ -157,6 +162,10 @@ async def main():
         print(json.dumps(value), flush=True)
 
 
+assert (
+    Identity(run="12345678-5", nombres=["Ana"], apellidos=["Soto"]).password_update_required
+    is False
+)
 reject_boolean_durations()
 refuse_copies()
 asyncio.run(main())

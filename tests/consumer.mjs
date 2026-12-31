@@ -16,6 +16,7 @@ const identity = (person) => ({
   run: person.run,
   nombres: person.nombres,
   apellidos: person.apellidos,
+  password_update_required: person.passwordUpdateRequired,
 });
 const failure = (error) => {
   assert(isSdkError(error));

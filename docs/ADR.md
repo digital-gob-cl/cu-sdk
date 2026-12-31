@@ -12,7 +12,7 @@ The behavior comes from an existing internal digital-gob-cl application and the 
 
 | Package | Responsibility |
 | --- | --- |
-| `cu-common` | `Run`, `Identity` and `Error`. No HTTP or runtime. |
+| `cu-common` | `Run`, `Identity`, `LoginDetails` and `Error`. No HTTP or runtime. |
 | `cu-sdk` | Public Rust API: login/logout URLs, state/PKCE, callback binding, token/UserInfo transport. Re-exports `cu-common`. |
 | `cu-sdk-uniffi` → `claveunica-sdk` | Python bindings generated from the public `cu-sdk` API. |
 | `cu-sdk-js` → `claveunica-server` | NAPI-RS adapter for Bun and Node.js. No OAuth logic in TypeScript. |
@@ -62,6 +62,8 @@ Backend calls use rustls with TLS 1.2+ and compiled roots, so changing roots req
 ### Identity is the RUN from UserInfo
 
 Identity is the modulo-11-validated RUN from backend UserInfo, never `sub` or an unverified `id_token`. Names are display data, never authorization keys. The SDK does not store or refresh tokens.
+
+Password status applies to this login. Rust keeps it in `LoginDetails` so existing `Identity` literals and serialized records stay unchanged. Both completion methods use one exchange and one UserInfo parser. Python and JavaScript expose the flag alongside the names.
 
 ### Logout is a host/browser operation, not a backend HTTP call
 

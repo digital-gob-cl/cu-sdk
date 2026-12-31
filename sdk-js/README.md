@@ -68,9 +68,11 @@ Choose the destination in your server code, never from request parameters. An un
 
 1. Call `client.bindCallbackFromCookies(rawQuery, cookieHeader)` before you touch storage. Pass the original query without `?`, with any repeated parameters, and the raw `Cookie` header: `request.headers.get("cookie")`, or `req.headers.cookie` in Node.js and Express. Read your session cookie with `readCookie(cookieHeader, "__Host-session")`.
 2. Delete the unexpired record at `callback.storageKey()` in one atomic operation, and **commit** the deletion. If the record is missing or the commit is uncertain, stop.
-3. Call `await client.completeLogin(callback, serverRecord)`. It returns `run`, `nombres` and `apellidos`, never provider tokens.
-4. Authorize the RUN with your own rules and create a new session.
+3. Call `await client.completeLogin(callback, serverRecord)`. The SDK returns `run`, `nombres`, `apellidos`, and `passwordUpdateRequired`.
+4. Check `identity.passwordUpdateRequired` before granting access. Apply your authorization rules to `identity.run` and create a session.
 5. Clear the flow cookie with `client.clearCookie()`.
+
+TypeScript accepts `Identity` objects without `passwordUpdateRequired` so existing mocks still work. The SDK always returns a boolean. Only JSON `true` in UserInfo sets the flag.
 
 The callback handle works once. After a failed code exchange, start a new login.
 

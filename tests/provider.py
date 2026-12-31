@@ -239,6 +239,9 @@ class Handler(http.server.BaseHTTPRequestHandler):
                     pass
                 return
             identity = copy.deepcopy(FIXTURES["identity"])
+            if mode.startswith("password-"):
+                case = next(case for case in FIXTURES["cases"] if case["name"] == mode)
+                identity["password_update_required"] = case["password_update_required"]
             rol = identity["RolUnico"]
             if mode == "string-k":
                 rol.update(numero="10000013", DV="k", tipo="run")

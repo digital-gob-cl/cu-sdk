@@ -73,6 +73,8 @@ export interface Identity {
   run: string
   nombres: Array<string>
   apellidos: Array<string>
+  /** Optional for existing TypeScript literals. The SDK always returns a boolean. */
+  passwordUpdateRequired?: boolean
 }
 
 /** Check whether a caught value is an SDK error. */

@@ -42,8 +42,11 @@ const bound = client.bindCallbackFromCookies(
 );
 const session: string | null = readCookie("__Host-app=value", "__Host-app");
 void session;
+const existingIdentity: Identity = { run: "12345678-5", nombres: [], apellidos: [] };
+void existingIdentity;
 const identity: Promise<Identity> = client.completeLogin(bound, stored);
 void identity.then((person) => person.run);
+void identity.then((person): boolean | undefined => person.passwordUpdateRequired);
 
 function handleFailure(error: unknown) {
   if (isSdkError(error) && error.code === ErrorCode.InvalidConfiguration) {

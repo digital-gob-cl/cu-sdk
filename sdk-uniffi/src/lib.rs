@@ -69,6 +69,8 @@ pub struct Identity {
     pub run: String,
     pub nombres: Vec<String>,
     pub apellidos: Vec<String>,
+    #[uniffi(default = false)]
+    pub password_update_required: bool,
 }
 
 /// Create one client after worker processes fork, then reuse it.
@@ -210,11 +212,15 @@ impl Client {
         server_record: String,
     ) -> Result<Identity, SdkError> {
         let record = Zeroizing::new(server_record);
-        let identity = self.0.complete_login(callback.take()?, &record).await?;
+        let result = self
+            .0
+            .complete_login_with_details(callback.take()?, &record)
+            .await?;
         Ok(Identity {
-            run: identity.run.into(),
-            nombres: identity.nombres,
-            apellidos: identity.apellidos,
+            run: result.identity.run.into(),
+            nombres: result.identity.nombres,
+            apellidos: result.identity.apellidos,
+            password_update_required: result.password_update_required,
         })
     }
 

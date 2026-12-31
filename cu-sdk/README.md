@@ -60,11 +60,13 @@ Choose the destination in your server code, never from request parameters. An un
 
 1. Call `client.bind_callback_from_cookies(raw_query, cookie_headers)` before you touch storage. Pass the raw query, with any repeated parameters, and every raw `Cookie` header. Read your session cookie with `cu_sdk::read_cookie`.
 2. Delete the unexpired record at `callback.storage_key()` in one atomic operation, and **commit** the deletion.
-3. Call `client.complete_login(callback, &record).await`. It returns the verified `Identity`, never provider tokens.
-4. Authorize `identity.run` with your own rules and create a new session.
+3. Choose **one** completion method. Both consume the callback.
+   - For the RUN and names, call `client.complete_login(callback, &record).await`. It returns an `Identity` with `run`, `nombres`, and `apellidos`.
+   - For password status too, call `client.complete_login_with_details(callback, &record).await`. It returns `LoginDetails` with `identity` and `password_update_required`. Only JSON `true` in UserInfo sets the flag.
+4. Check any password requirement before granting access. Apply your authorization rules to `identity.run` and create a session.
 5. Clear the flow cookie with `client.clear_cookie()`.
 
-The callback handle works once. After a failed code exchange, start a new login.
+After a failed code exchange, start a new login.
 
 To log out, check the CSRF token and origin, commit the session invalidation, then redirect the browser to `client.logout_url()`.
 

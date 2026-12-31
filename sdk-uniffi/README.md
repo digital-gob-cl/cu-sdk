@@ -62,8 +62,8 @@ Choose the destination in your server code, never from request parameters. An un
 
 1. Call `client.bind_callback_from_cookies(raw_query, cookie_header)` before you touch storage. Pass the original query without `?`, with any repeated parameters, and the [raw `Cookie` header](#read-cookies) as bytes.
 2. Delete the unexpired record at `callback.storage_key()` in one atomic operation, and **commit** the deletion. If the record is missing or the commit is uncertain, stop.
-3. Call `await client.complete_login(callback, server_record)`. It returns `run`, `nombres` and `apellidos`, never provider tokens.
-4. Authorize the RUN with your own rules and create a new session.
+3. Call `await client.complete_login(callback, server_record)`. The SDK returns `run`, `nombres`, `apellidos`, and `password_update_required`.
+4. Check `identity.password_update_required` before granting access. Only JSON `true` in UserInfo sets the flag. Apply your authorization rules to `identity.run` and create a session.
 5. Clear the flow cookie with `client.clear_cookie()`.
 
 The callback handle works once. After a failed code exchange, start a new login.

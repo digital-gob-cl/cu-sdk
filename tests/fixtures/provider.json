@@ -7,6 +7,11 @@
   "cases": [
     {"name": "ok", "run": "12345678-5"},
     {"name": "string-k", "run": "10000013-K"},
+    {"name": "password-required", "run": "12345678-5", "password_update_required": true},
+    {"name": "password-current", "run": "12345678-5", "password_update_required": false},
+    {"name": "password-null", "run": "12345678-5", "password_update_required": null},
+    {"name": "password-string", "run": "12345678-5", "password_update_required": "true"},
+    {"name": "password-number", "run": "12345678-5", "password_update_required": 1},
     {"name": "no-names", "run": "12345678-5"},
     {"name": "wrong-dv", "error": "InvalidIdentity"},
     {"name": "numeric-dv", "error": "InvalidIdentity"},

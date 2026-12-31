@@ -142,3 +142,26 @@ fn userinfo_cannot_replace_run_with_sub_or_unverified_id_token() {
         "10000013-K"
     );
 }
+
+#[test]
+fn password_status_does_not_change_the_identity_contract() {
+    let body = br#"{"RolUnico":{"numero":10000013,"DV":"K","tipo":"RUN"},"password_update_required":true}"#;
+    let identity = Identity::from_userinfo(body).unwrap();
+    let result = cu_sdk::LoginDetails::from_userinfo(body).unwrap();
+    assert!(result.password_update_required);
+    assert_eq!(result.identity, identity);
+    assert_eq!(
+        identity,
+        Identity {
+            run: cu_sdk::Run::parse("10000013-K").unwrap(),
+            nombres: vec![],
+            apellidos: vec![],
+        }
+    );
+    assert_eq!(
+        serde_json::to_value(identity).unwrap(),
+        serde_json::json!({
+            "run": "10000013-K", "nombres": [], "apellidos": []
+        })
+    );
+}

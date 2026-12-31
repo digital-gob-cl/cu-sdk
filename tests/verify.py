@@ -519,6 +519,7 @@ def check(consumer, provider=None):
             assert result["field"] is None and result["reason"] is None
         else:
             assert result["run"] == case["run"]
+            assert result["password_update_required"] is (case["name"] == "password-required")
             assert result["nombres"] == ([] if case["name"] == "no-names" else ["María", "José"])
             assert result["apellidos"] == ([] if case["name"] == "no-names" else ["Pérez", "Muñoz"])
         assert provider.flows[code]["token"] == 1

@@ -3,8 +3,9 @@ use axum::{
     extract::Request,
     http::{HeaderValue, StatusCode, header, request::Parts},
 };
-use cu_axum::{AuthEvent, Handlers, Host, HostError, LoginResult, LogoutResult, StoredFlow};
-use cu_sdk::{Client, Config, Identity, Login};
+// Consumers that import both crates must still resolve LoginResult to the Axum enum.
+use cu_axum::*;
+use cu_sdk::*;
 use std::{collections::HashMap, num::NonZeroUsize, sync::Arc};
 use tokio::sync::{Mutex, Notify, Semaphore};
 

@@ -59,8 +59,10 @@ async fn main() {
                         }
                         "complete" => {
                             let callback = callbacks.remove(&input["callback"].as_u64().unwrap()).ok_or(Error::ExpiredOrUsedFlow)?;
-                            let identity = client.complete_login(callback, text("record")).await?;
-                            Ok(serde_json::to_value(identity).unwrap())
+                            let result = client.complete_login_with_details(callback, text("record")).await?;
+                            let mut identity = serde_json::to_value(result.identity).unwrap();
+                            identity["password_update_required"] = result.password_update_required.into();
+                            Ok(identity)
                         }
                         "logout" => Ok(json!({"url": client.logout_url(), "cookie": client.clear_cookie()})),
                         "logoutTo" => Ok(json!({"url": client.logout_url_to(text("destination"))?})),
