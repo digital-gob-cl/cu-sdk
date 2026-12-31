@@ -269,22 +269,24 @@ cu-common = {{ path = "{(sources / f"cu-common-{version}").as_posix()}" }}
     run([sys.executable, "-m", "venv", OUT / "sdist/venv"])
     python = OUT / "sdist/venv" / ("Scripts/python.exe" if os.name == "nt" else "bin/python")
     env["CARGO_TARGET_DIR"] = str(ROOT / "target/sdist-build")
-    # Re-extracted sdists have normalized old mtimes. Do not reuse our previous native library.
-    run(
-        [
-            "cargo",
-            "clean",
-            "--release",
-            "--target-dir",
-            env["CARGO_TARGET_DIR"],
-            "-p",
-            "cu-common",
-            "-p",
-            "cu-sdk",
-            "-p",
-            "cu-sdk-uniffi",
-        ]
-    )
+    # Normalized sdist timestamps can leave both debug bindgen and the release library stale.
+    for profile in ("dev", "release"):
+        run(
+            [
+                "cargo",
+                "clean",
+                "--profile",
+                profile,
+                "--target-dir",
+                env["CARGO_TARGET_DIR"],
+                "-p",
+                "cu-common",
+                "-p",
+                "cu-sdk",
+                "-p",
+                "cu-sdk-uniffi",
+            ]
+        )
     run(
         [
             python,
